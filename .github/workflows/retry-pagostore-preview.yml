@@ -1,0 +1,73 @@
+name: Retry Git-integrated PagoStore preview build
+on:
+  push:
+    branches:
+      - feature/pagostore-promos-rd
+    paths:
+      - '.github/workflows/retry-pagostore-preview.yml'
+permissions:
+  contents: read
+concurrency:
+  group: vortex-pagostore-staging
+  cancel-in-progress: false
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Retry only a Git preview carrying the verifier
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          import json, os, re, time, urllib.request, urllib.error
+          token=os.environ.get("CLOUDFLARE_API_TOKEN","")
+          account=os.environ.get("CLOUDFLARE_ACCOUNT_ID","")
+          if not token or not re.fullmatch(r"[0-9a-fA-F]{32}",account):raise SystemExit("Missing deployment credentials")
+          root=f"https://api.cloudflare.com/client/v4/accounts/{account}"
+          path="/pages/projects/vortex-gaming-peru-web"
+          def api(p,method="GET"):
+              req=urllib.request.Request(root+p,method=method,data=b"" if method=="POST" else None,headers={"Authorization":"Bearer "+token})
+              try:
+                  with urllib.request.urlopen(req,timeout=30) as r:data=json.load(r)
+              except urllib.error.HTTPError as e: raise SystemExit(f"Cloudflare request returned HTTP {e.code}")
+              if not data.get("success"):raise SystemExit("Cloudflare request was unsuccessful")
+              return data["result"]
+          p=api(path)
+          src=p.get("source") or {}; cfg=src.get("config") or {}
+          if src.get("type")!="github" or str(cfg.get("owner","")).lower()!="crashroom23" or str(cfg.get("repo_name","")).lower()!="vortex-gaming-peru-web" or p.get("production_branch")!="main" or "vortexperu.store" not in (p.get("domains") or []):
+              raise SystemExit("Unexpected Pages project")
+          preview=p["deployment_configs"]["preview"];env=preview.get("env_vars") or {}
+          if int(env.get("PAGOSTORE_PROMOS_PILOT_UNTIL",{}).get("value","0"))<=int(time.time()*1000):
+              raise SystemExit("Pilot expired")
+          allowed={"de72d4d42e9c747a09a1a63f25556e42a6696088","b2684473761acdb75a7b246a3be550b785bf4153","02eecf13e19d80178e671a296f0d8d1bb11c413e","b57a2430d69ce687534e90c3ab1cfbe505ca7c55",os.environ["GITHUB_SHA"]}
+          candidates=[]
+          for page in range(1,5):
+              deployments=api(f"{path}/deployments?page={page}&per_page=10")
+              for d in deployments:
+                  tr=d.get("deployment_trigger") or {}
+                  md=tr.get("metadata") or {}
+                  if d.get("environment")=="preview" and md.get("branch")=="feature/pagostore-promos-rd":
+                      print("Feature deployment status:",(d.get("latest_stage") or {}).get("status"),"trigger:",tr.get("type"),"commit:",str(md.get("commit_hash",""))[:12])
+                      if md.get("commit_hash") in allowed and tr.get("type")!="ad_hoc":candidates.append(d)
+              if len(deployments)<10:break
+          if not candidates:raise SystemExit("No eligible Git preview deployment found; no production changes made")
+          chosen=candidates[0]
+          did=chosen["id"]
+          if not re.fullmatch(r"[a-zA-Z0-9-]+",did):raise SystemExit("Unexpected deployment identifier")
+          retry=api(f"{path}/deployments/{did}/retry","POST")
+          if retry.get("environment")!="preview":raise SystemExit("Unexpected retry environment")
+          rid=retry["id"]
+          if not re.fullmatch(r"[a-zA-Z0-9-]+",rid):raise SystemExit("Unexpected retry ID")
+          for n in range(20):
+              d=api(f"{path}/deployments/{rid}")
+              stage=d.get("latest_stage") or {}
+              print("Preview retry status:",stage.get("name"),stage.get("status"))
+              if stage.get("name")=="deploy" and stage.get("status")=="success":
+                  print("Verified preview URL:",d.get("url"))
+                  break
+              if stage.get("status") in ("failure","canceled"):raise SystemExit("Cloudflare preview build failed")
+              time.sleep(5)
+          else:raise SystemExit("Preview retry did not complete in time")
+          PY
