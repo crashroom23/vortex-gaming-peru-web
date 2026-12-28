@@ -23,11 +23,29 @@ async function ensureRegion(page) {
 }
 
 async function ensurePage(page) {
-  const response=await page.goto(URL, {waitUntil:'domcontentloaded',timeout:12000});
-  if(response && !response.ok()) throw new Error('PagoStore no permitió acceder a la página de recargas.');
+  let response;
+  try {
+    response=await page.goto(URL, {waitUntil:'domcontentloaded',timeout:12000});
+  }catch(error){
+    const msg=String(error?.message||'');
+    const net=msg.match(/ERR_(NAME_NOT_RESOLVED|CONNECTION_REFUSED|CONNECTION_RESET|CONNECTION_CLOSED|TIMED_OUT|FAILED|BLOCKED_BY_CLIENT|BLOCKED_BY_ADMINISTRATOR|CERT_AUTHORITY_INVALID|ADDRESS_UNREACHABLE)/)?.[0];
+    const reason=net || (/timeout|timed out/i.test(msg)?'TIMEOUT':/closed|disconnected/i.test(msg)?'BROWSER_CLOSED':'NAVIGATION_ERROR');
+    throw new Error('PagoStore no pudo cargarse desde el navegador de Cloudflare ('+reason+').');
+  }
+  if(response && !response.ok()) throw new Error('PagoStore no permitió acceder a la página de recargas (HTTP '+response.status()+').');
   await checkChallenge(page);
-  await page.getByRole('heading', {name:'Free Fire'}).waitFor({timeout:TIMEOUT});
-  await ensureRegion(page);
+  try {
+    await page.getByRole('heading', {name:'Free Fire'}).waitFor({timeout:TIMEOUT});
+  }catch {
+    await checkChallenge(page);
+    throw new Error('PagoStore no mostró el encabezado de Free Fire (PAGE_HEADING).');
+  }
+  try {
+    await ensureRegion(page);
+  }catch {
+    await checkChallenge(page);
+    throw new Error('No se pudo confirmar República Dominicana en PagoStore (REGION).');
+  }
 }
 
 async function checkChallenge(page) {

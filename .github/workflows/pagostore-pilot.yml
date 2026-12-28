@@ -1,5 +1,5 @@
 name: Enable time-limited PagoStore preview pilot
-# Isolate browser and quota failures without logging player data.
+# Distinguish navigation and region errors from other non-sensitive failures.
 on:
   push:
     branches:
