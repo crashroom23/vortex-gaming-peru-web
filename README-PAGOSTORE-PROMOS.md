@@ -54,3 +54,7 @@ Verifica detección del 50 %, rechazo del bono del 10 %, errores/paquetes sin co
 - https://developers.cloudflare.com/browser-run/playwright/
 - https://developers.cloudflare.com/browser-run/pricing/
 - https://developers.cloudflare.com/durable-objects/
+
+### Ventana de prueba temporal
+
+El piloto de integración usa `PAGOSTORE_PROMOS_PILOT_UNTIL` con un vencimiento de 15 minutos en Preview y en el Worker privado. Las consultas dejan de estar disponibles al vencer la ventana. La publicación en producción permanece deshabilitada; no se habilitan planes de pago.
