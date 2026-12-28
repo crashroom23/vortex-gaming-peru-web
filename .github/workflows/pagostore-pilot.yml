@@ -1,5 +1,5 @@
 name: Enable time-limited PagoStore preview pilot
-# Prioritize the authorized player's real crossed-out PayPal prices.
+# Bounded preview diagnostic: verify form and account after one normal submit.
 on:
   push:
     branches:

@@ -1,6 +1,7 @@
 import { launch } from '@cloudflare/playwright';
 import { extractPrices, evaluatePackage } from './discount.mjs';
 import { ensureRegion } from './region.mjs';
+import { inspectLoginPanel, waitForLoginState } from './login-state.mjs';
 
 const URL = 'https://pagostore.garena.com/?app=100067';
 const TIMEOUT = 5000;
@@ -166,27 +167,46 @@ async function loginWithId(page,id) {
   const input=page.getByPlaceholder(PLAYER_INPUT,{exact:true});
   await input.waitFor({state:'visible',timeout:TIMEOUT});
   await input.fill(id);
+  let state;
+  try {state=await page.evaluate(inspectLoginPanel,id);}
+  catch {throw new Error('No se pudo comprobar el formulario de PagoStore antes de enviar el ID (FORM_STATE).');}
+  if(!state.panel||!state.inputVisible||!state.inputMatches||!state.buttonVisible||state.waiting)
+    throw new Error('No se pudo verificar el ID en el formulario de PagoStore antes del envío (FORM_NOT_READY).');
+  await checkChallenge(page);
   await page.getByRole('button',{name:'Iniciar Sesión',exact:true}).click({timeout:TIMEOUT});
-  // Confirm the real account panel, not just disappearance of the input.
-  // The provider may be slower in a remote session and shows a post-login ad.
-  // Stop rather than doing social login, payments, or solving a challenge.
+  // Read the actual panel after the one normal submit. Avoid relying on
+  // waitForFunction support; never submit again or use alternate endpoints.
+  let result;
   try {
-    await page.waitForFunction(({player})=>{
-      const txt=document.querySelector('#login-section')?.innerText||'';
-      return /Nombre de usuario/i.test(txt) && /ID de jugador/i.test(txt) && txt.includes(player);
-    },{player:id},{timeout:12500});
-  }catch {
-    await checkChallenge(page);
-    throw new Error('No se pudo confirmar la cuenta del ID en PagoStore después de esperar la respuesta. No significa que el ID sea inválido.');
+    result=await waitForLoginState(
+      async()=>{await checkChallenge(page);return page.evaluate(inspectLoginPanel,id);},
+      ms=>new Promise(resolve=>setTimeout(resolve,ms))
+    );
+  }catch(error) {
+    if(/^PagoStore/.test(String(error?.message)))throw error;
+    throw new Error('No se pudo leer la respuesta visible de PagoStore (LOGIN_STATE_READ).');
+  }
+  if(result!=='CONFIRMED'){
+    const detail={
+      PROVIDER_REJECTED:'PagoStore mostró un aviso de ID no aceptado.',
+      PROVIDER_ERROR:'PagoStore mostró un error de consulta.',
+      PROVIDER_NOTICE:'PagoStore mostró un aviso que no se pudo confirmar.',
+      FORM_UNCHANGED:'PagoStore mantuvo el formulario sin confirmar la cuenta.',
+      FORM_CLEARED:'PagoStore vació el campo sin confirmar la cuenta.',
+      WAITING:'PagoStore mantuvo la consulta en espera.',
+      ACCOUNT_UNCONFIRMED:'PagoStore mostró una cuenta que no coincide con el ID.',
+      ACCOUNT_PENDING:'PagoStore no mostró una cuenta confirmada.',
+      PANEL_MISSING:'PagoStore no mostró el panel de cuenta.'
+    }[result]||'PagoStore no confirmó la cuenta.';
+    throw new Error(detail+' ('+result+'). No significa que el ID sea inválido.');
   }
   await checkChallenge(page);
   await dismissPromoDialog(page);
   const account=page.locator('#login-section');
   await account.waitFor({state:'visible',timeout:TIMEOUT});
-  const accountText=await account.innerText();
-  if (!accountText.includes(id) || !/ID de jugador/i.test(accountText))
+  const confirmed=await page.evaluate(inspectLoginPanel,id);
+  if(!confirmed.accountLabel||!confirmed.playerLabel||!confirmed.playerMatches||confirmed.inputVisible||confirmed.buttonVisible)
     throw new Error('No se pudo confirmar el ID ingresado en PagoStore.');
-  if(await page.getByRole('button',{name:'Iniciar Sesión',exact:true}).isVisible())throw new Error('No se pudo confirmar el estado del ID en PagoStore.');
   await page.getByRole('heading',{name:'Free Fire'}).waitFor({state:'visible',timeout:TIMEOUT});
 }
 
