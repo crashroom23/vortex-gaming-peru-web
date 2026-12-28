@@ -1,0 +1,25 @@
+.promos-page{min-height:100vh;background:radial-gradient(ellipse at 50% 12%,#25164d 0%,#0a0719 53%);padding-bottom:40px}
+.promos-header{padding:20px 0;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.promos-back{min-height:39px;padding:10px 14px}
+.promos-main{display:grid;justify-items:center;padding:clamp(18px,6vw,70px) 0}
+.promos-card{max-width:570px;width:100%;padding:clamp(22px,5vw,40px);border:1px solid #493875;border-radius:23px;background:#14102b;box-shadow:0 24px 80px #0007}
+.promos-kicker{font-size:11px;color:var(--cyan);font-weight:800;letter-spacing:.09em;line-height:1.6}
+.promos-card h1{font-family:'Barlow Condensed',Impact,sans-serif;font-size:clamp(38px,6.5vw,60px);line-height:1.04;margin:13px 0 12px;letter-spacing:.01em}
+.promos-card h1 span{color:var(--cyan)}
+.promos-card p{color:var(--muted);line-height:1.6;margin:0 0 24px}
+.promos-label{display:block;font-size:13px;font-weight:750;margin-bottom:9px}
+.promos-input{width:100%;padding:16px;border:1px solid #4b3a73;background:#0b091c;color:var(--white);font-size:18px;border-radius:10px}
+.promos-consent{display:flex;align-items:flex-start;gap:11px;color:var(--muted);font-size:13px;line-height:1.5;margin:18px 0}
+.promos-consent input{margin-top:4px;accent-color:#72eaff;width:17px;height:17px;flex:none}
+#promos-challenge{margin:12px 0;max-width:100%;overflow:hidden}
+#promos-submit{width:100%}
+.promos-status{margin-top:20px;color:var(--muted);font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.promos-status[data-state=success]{color:var(--green);font-weight:750}
+.promos-status[data-state=error]{color:#ffb2cf}
+.promos-results{display:grid;gap:10px;margin:15px 0}
+.promos-result{border:1px solid #44336f;border-radius:12px;background:#1d163d;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:14px}
+.promos-result strong,.promos-result span{display:block}
+.promos-result span{font-size:12px;color:var(--muted);margin-top:4px}
+.promos-result .price{text-align:right;color:var(--green);font-weight:800}
+.promos-card .promos-note{margin:20px 0 0;font-size:12px;border-top:1px solid #322652;padding-top:16px}
+@media(max-width:560px){.promos-header,.promos-main{width:calc(100% - 30px)}.promos-back{font-size:10px}.promos-card{padding:22px}}

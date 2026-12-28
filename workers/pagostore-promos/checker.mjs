@@ -1,0 +1,173 @@
+import { launch } from '@cloudflare/playwright';
+import { extractPrices, evaluatePackage } from './discount.mjs';
+
+const URL = 'https://pagostore.garena.com/?app=100067';
+const TIMEOUT = 5000;
+const SESSION_MS = 45000;
+const CHANNEL = '#channel-249001';
+const PLAYER_INPUT = 'Introduce el ID del jugador aquí.';
+let baselineCache = null;
+
+export function validateId(value) {
+  return typeof value === 'string' && /^\d{8,12}$/.test(value.trim());
+}
+
+async function ensureRegion(page) {
+  const selected = page.getByRole('button', {name:/República Dominicana\s*ES/i});
+  if (await selected.isVisible()) return;
+  const flagButton = page.getByRole('button', {name:/\b(?:ES|EN|PT)\s*$/i}).first();
+  await flagButton.click({timeout: TIMEOUT});
+  const option = page.getByText('República Dominicana', {exact:true}).first();
+  await option.click({timeout: TIMEOUT});
+  await selected.waitFor({state:'visible', timeout:TIMEOUT});
+}
+
+async function ensurePage(page) {
+  const response=await page.goto(URL, {waitUntil:'domcontentloaded',timeout:12000});
+  if(response && !response.ok()) throw new Error('PagoStore no permitió acceder a la página de recargas.');
+  await checkChallenge(page);
+  await page.getByRole('heading', {name:'Free Fire'}).waitFor({timeout:TIMEOUT});
+  await ensureRegion(page);
+}
+
+async function checkChallenge(page) {
+  if(new URL(page.url()).origin !== 'https://pagostore.garena.com') throw new Error('PagoStore cambió a una página inesperada.');
+  const visible = await page.locator('body').innerText().catch(()=>'');
+  if (/verify (?:that )?you are human|verifica que eres humano|comprobando que eres humano|access denied|captcha|too many requests/i.test(visible)) {
+    throw new Error('PagoStore requiere una verificación o ha limitado la consulta. No intentamos sortearla.');
+  }
+}
+
+async function selectPayPal(page) {
+  const paypal = page.getByRole('radio',{name:/PayPal/}).first();
+  if (await paypal.isVisible().catch(()=>false)) {
+    await paypal.click({timeout:TIMEOUT});
+  }
+  await page.locator(CHANNEL).waitFor({state:'visible',timeout:TIMEOUT});
+}
+
+async function getPackages(page) {
+  // Only actual selectable denominations; exclude overlays and disabled entries.
+  const candidates = page.getByRole('radio').filter({has:page.locator('img[alt="Diamond"]')});
+  const entries = []; let unknownLabels = 0;
+  for (let i=0;i<await candidates.count();i++) {
+    const entry=candidates.nth(i);
+    if (!await entry.isVisible() || await entry.getAttribute('aria-disabled')==='true') continue;
+    const label = (await entry.innerText()).replace(/,/g,'').trim();
+    if (/^\d+$/.test(label)) entries.push(Number(label));
+    else unknownLabels++;
+  }
+  const amounts=[...new Set(entries)];
+  return {amounts,unknownLabels:unknownLabels+entries.length-amounts.length};
+}
+
+async function readCard(page, amount) {
+  const label = String(amount).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+  const denom = page.getByRole('radio', {name:new RegExp('^Diamond\\s*'+label+'$')});
+  if (!await denom.isVisible() || await denom.getAttribute('aria-disabled')==='true') return {available:false};
+  if (await denom.getAttribute('aria-checked')!=='true') await denom.click({timeout:TIMEOUT});
+  const row=page.locator(CHANNEL).locator('[role="radio"]').first();
+  await row.waitFor({state:'visible',timeout:TIMEOUT});
+  // Wait for the PayPal quote to reflect the exact selected package, instead of
+  // accidentally reading a previous denomination after a React rerender.
+  await page.waitForFunction(({selector,amount})=>{
+    const el=document.querySelector(selector+' [role="radio"]');
+    if(!el)return false;
+    const t=el.innerText||'';
+    const packageText=[...el.querySelectorAll('span')].map(s=>s.innerText.trim().replace(/,/g,''));
+    return /\bDOP\s*[\d.,]+/.test(t) && packageText.includes(String(amount));
+  },{selector:CHANNEL,amount},{timeout:6000});
+  const evidence=await row.evaluate(el=>{
+    const striked=[...el.querySelectorAll('span,s,del')].filter(s=>{
+      if (!/DOP\s*[\d.,]+/i.test(s.innerText||'')) return false;
+      let n=s;
+      while(n && n!==el){
+        if(getComputedStyle(n).textDecorationLine.includes('line-through') || /^(S|DEL)$/.test(n.tagName)) return true;
+        n=n.parentElement;
+      }
+      return false;
+    }).map(s=>s.innerText);
+    return {text:el.innerText, striked};
+  });
+  const prices=[...new Set(extractPrices(evidence.text))];
+  const crossed=[...new Set(evidence.striked.flatMap(extractPrices))];
+  const currentPrices = prices.filter(p=>!crossed.includes(p));
+  return {
+    available:true, text:evidence.text,
+    current:currentPrices.length===1?currentPrices[0]:null,
+    original:crossed.length===1?crossed[0]:null
+  };
+}
+
+async function scan(page,deadline) {
+  await checkChallenge(page);
+  await selectPayPal(page);
+  const {amounts,unknownLabels}=await getPackages(page);
+  if (!amounts.length) throw new Error('No se pudo identificar la lista de paquetes de PayPal.');
+  const quotes={}; let failures=0;
+  for (const amount of amounts) {
+    if(Date.now()+5000>deadline){quotes[amount]=null;failures++;continue;}
+    try { quotes[amount]=await readCard(page,amount); }
+    catch { await checkChallenge(page); quotes[amount]=null; failures++; }
+  }
+  if (failures===amounts.length) throw new Error('No fue posible leer los precios de PayPal.');
+  await checkChallenge(page);
+  await page.getByRole('button',{name:/República Dominicana\s*ES/i}).waitFor({state:'visible',timeout:TIMEOUT});
+  return {quotes,amounts,unknownLabels};
+}
+
+async function loginWithId(page,id) {
+  const input=page.getByPlaceholder(PLAYER_INPUT,{exact:true});
+  await input.waitFor({state:'visible',timeout:TIMEOUT});
+  await input.fill(id);
+  await page.getByRole('button',{name:'Iniciar Sesión',exact:true}).click({timeout:TIMEOUT});
+  // Public player-ID login must finish and remove the player-ID input.
+  // Stop rather than doing social login, payments, or solving a challenge.
+  try { await input.waitFor({state:'hidden',timeout:TIMEOUT}); }
+  catch {
+    await checkChallenge(page);
+    throw new Error('No se pudo validar el ID. Comprueba que sea correcto o que PagoStore esté disponible.');
+  }
+  await checkChallenge(page);
+  if(await page.getByRole('button',{name:'Iniciar Sesión',exact:true}).isVisible())throw new Error('No se pudo confirmar el estado del ID en PagoStore.');
+  await page.getByRole('heading',{name:'Free Fire'}).waitFor({state:'visible',timeout:TIMEOUT});
+}
+
+export async function verify(id, env) {
+  if (!validateId(id)) throw new Error('No se pudo validar el ID de jugador.');
+  if (env.PAGOSTORE_AUTOMATION_ENABLED !== '1') throw new Error('Activa la consulta autorizada antes de continuar.');
+  const browser=await launch(env.BROWSER);
+  const deadline=Date.now()+SESSION_MS;
+  let timer;
+  const work=async()=>{
+    if (!baselineCache || Date.now()-baselineCache.time>300000) {
+      const ctx=await browser.newContext({locale:'es-DO'});
+      try{
+        const page=await ctx.newPage();
+        page.setDefaultTimeout(TIMEOUT);
+        await ensurePage(page);
+        baselineCache={...(await scan(page,Math.min(deadline-22000,Date.now()+18000))),time:Date.now()};
+      }catch(error){
+        // Do not continue after a rejected access check or bot challenge.
+        if(/^PagoStore/.test(String(error?.message)))throw error;
+        baselineCache=null;
+      }finally{await ctx.close();}
+    }
+    const ctx=await browser.newContext({locale:'es-DO'});
+    try{
+      const page=await ctx.newPage();
+      page.setDefaultTimeout(TIMEOUT);
+      await ensurePage(page);
+      await loginWithId(page,id.trim());
+      const player=await scan(page,deadline-2000);
+      const results=player.amounts.map(diamonds=>({diamonds,...evaluatePackage(player.quotes[diamonds],baselineCache?.quotes[diamonds])}));
+      const discounts=results.filter(r=>r.status==='discount');
+      const unknown=results.filter(r=>r.status==='unknown').length+player.unknownLabels;
+      const complete=unknown===0;
+      return {status:discounts.length?'discounts':complete?'none':'partial',region:'República Dominicana',method:'PayPal',discounts,checked:results.length,unknown,complete,checkedAt:new Date().toISOString()};
+    }finally{await ctx.close();}
+  };
+  try {
+    return await Promise.race([work(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('No se pudo completar la consulta dentro del tiempo previsto.')),SESSION_MS);})]);
+  }finally{clearTimeout(timer);await browser.close();}
+}
