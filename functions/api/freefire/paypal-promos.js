@@ -11,6 +11,7 @@ const turnstile = env => {
     : {siteKey:env.RA_TURNSTILE_SITE_KEY,secret:env.RA_TURNSTILE_SECRET};
 };
 const ready = env => env.PAGOSTORE_PROMOS_ENABLED === 'true' &&
+  (!env.PAGOSTORE_PROMOS_PILOT_UNTIL || Date.now() < Number(env.PAGOSTORE_PROMOS_PILOT_UNTIL)) &&
   !!(env.PAGOSTORE_PROMOS_SERVICE && turnstile(env).siteKey && turnstile(env).secret);
 const problem = (message, status) => response({ok:false,message},status);
 export function onRequestGet({env}) {

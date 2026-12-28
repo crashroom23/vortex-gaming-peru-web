@@ -54,3 +54,12 @@ test('reused widget still requires the distinct action and the exact hostname',a
   assert.equal((await onRequestPost({env,request:request(body)})).status,200);
   assert.equal(calls,1);
 });
+
+test('an expired or invalid pilot prevents use',async()=>{
+  const env={PAGOSTORE_PROMOS_ENABLED:'true',PAGOSTORE_PROMOS_SERVICE:{},RA_TURNSTILE_SITE_KEY:'store-site',RA_TURNSTILE_SECRET:'store-secret'};
+  for(const value of ['1','invalid']) {
+    assert.equal((await onRequestGet({env:{...env,PAGOSTORE_PROMOS_PILOT_UNTIL:value}}).json()).ready,false);
+    assert.equal((await onRequestPost({env:{...env,PAGOSTORE_PROMOS_PILOT_UNTIL:value},request:request({})})).status,503);
+  }
+  assert.equal((await onRequestGet({env:{...env,PAGOSTORE_PROMOS_PILOT_UNTIL:String(Date.now()+60000)}}).json()).ready,true);
+});

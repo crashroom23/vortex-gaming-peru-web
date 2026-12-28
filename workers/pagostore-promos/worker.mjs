@@ -20,7 +20,7 @@ export default {
   async fetch(request,env) {
     const url=new URL(request.url);
     if(url.hostname!=='pagostore-promos.internal'||url.pathname!=='/check'||request.method!=='POST')return fail('Ruta no encontrada.',404);
-    if(env.PAGOSTORE_AUTOMATION_ENABLED!=='1'||!env.BROWSER||!env.QUOTA)return fail('Servicio en pruebas, todavía no habilitado.',503);
+    if(env.PAGOSTORE_AUTOMATION_ENABLED!=='1'||!env.BROWSER||!env.QUOTA || (env.PAGOSTORE_PROMOS_PILOT_UNTIL && !(Date.now() < Number(env.PAGOSTORE_PROMOS_PILOT_UNTIL))))return fail('Servicio en pruebas, todavía no habilitado.',503);
     let input;
     try{input=await request.json();}catch{return fail('Solicitud inválida.',400);}
     if(typeof input?.uid!=='string'||!/^\d{8,12}$/.test(input.uid)||input.consent!==true)return fail('ID inválido o sin autorización.',400);
