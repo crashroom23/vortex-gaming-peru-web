@@ -1,5 +1,5 @@
 name: Enable time-limited PagoStore preview pilot
-# Check documented HTTP status and actual page origin safely.
+# Confirm the observed country menu with its explicit Save action.
 on:
   push:
     branches:

@@ -1,5 +1,6 @@
 import { launch } from '@cloudflare/playwright';
 import { extractPrices, evaluatePackage } from './discount.mjs';
+import { ensureRegion } from './region.mjs';
 
 const URL = 'https://pagostore.garena.com/?app=100067';
 const TIMEOUT = 5000;
@@ -10,16 +11,6 @@ let baselineCache = null;
 
 export function validateId(value) {
   return typeof value === 'string' && /^\d{8,12}$/.test(value.trim());
-}
-
-async function ensureRegion(page) {
-  const selected = page.getByRole('button', {name:/República Dominicana\s*ES/i});
-  if (await selected.isVisible()) return;
-  const flagButton = page.getByRole('button', {name:/\b(?:ES|EN|PT)\s*$/i}).first();
-  await flagButton.click({timeout: TIMEOUT});
-  const option = page.getByText('República Dominicana', {exact:true}).first();
-  await option.click({timeout: TIMEOUT});
-  await selected.waitFor({state:'visible', timeout:TIMEOUT});
 }
 
 async function ensurePage(page) {
@@ -50,7 +41,8 @@ async function ensurePage(page) {
     throw new Error('PagoStore no mostró el encabezado de Free Fire (PAGE_HEADING).');
   }
   try {
-    await ensureRegion(page);
+    await ensureRegion(page,TIMEOUT);
+    await checkChallenge(page);
   }catch {
     await checkChallenge(page);
     throw new Error('No se pudo confirmar República Dominicana en PagoStore (REGION).');
