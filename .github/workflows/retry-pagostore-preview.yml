@@ -1,4 +1,4 @@
-name: Retry Git-integrated PagoStore preview build
+name: Retry Git-integrated PagoStore diagnostic preview build
 on:
   push:
     branches:
@@ -41,7 +41,7 @@ jobs:
           preview=p["deployment_configs"]["preview"];env=preview.get("env_vars") or {}
           if int(env.get("PAGOSTORE_PROMOS_PILOT_UNTIL",{}).get("value","0"))<=int(time.time()*1000):
               raise SystemExit("Pilot expired")
-          allowed={"de72d4d42e9c747a09a1a63f25556e42a6696088","b2684473761acdb75a7b246a3be550b785bf4153","02eecf13e19d80178e671a296f0d8d1bb11c413e","b57a2430d69ce687534e90c3ab1cfbe505ca7c55",os.environ["GITHUB_SHA"]}
+          allowed={"4601f526a31813c92b6905f28f6184976817d425",os.environ["GITHUB_SHA"]}
           candidates=[]
           for page in range(1,5):
               deployments=api(f"{path}/deployments?page={page}&per_page=10")
