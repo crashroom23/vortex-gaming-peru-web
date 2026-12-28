@@ -1,5 +1,5 @@
 name: Enable time-limited PagoStore preview pilot
-# Distinguish navigation and region errors from other non-sensitive failures.
+# Check documented HTTP status and actual page origin safely.
 on:
   push:
     branches:

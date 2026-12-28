@@ -32,7 +32,16 @@ async function ensurePage(page) {
     const reason=net || (/timeout|timed out/i.test(msg)?'TIMEOUT':/closed|disconnected/i.test(msg)?'BROWSER_CLOSED':'NAVIGATION_ERROR');
     throw new Error('PagoStore no pudo cargarse desde el navegador de Cloudflare ('+reason+').');
   }
-  if(response && !response.ok()) throw new Error('PagoStore no permitió acceder a la página de recargas (HTTP '+response.status()+').');
+  // Inspect the actual navigation status rather than depending on Response.ok().
+  // A missing or invalid status must never be treated as allowed access.
+  if(response){
+    let status;
+    try { status=Number(typeof response.status==='function' ? await response.status() : response.status); }
+    catch { throw new Error('No se pudo comprobar el estado HTTP de PagoStore (HTTP_STATUS).'); }
+    if(!Number.isInteger(status)||status<100||status>599)
+      throw new Error('No se pudo comprobar el estado HTTP de PagoStore (HTTP_STATUS).');
+    if(status<200||status>=400)throw new Error('PagoStore no permitió acceder a la página de recargas (HTTP '+status+').');
+  }
   await checkChallenge(page);
   try {
     await page.getByRole('heading', {name:'Free Fire'}).waitFor({timeout:TIMEOUT});
@@ -49,8 +58,18 @@ async function ensurePage(page) {
 }
 
 async function checkChallenge(page) {
-  if(new URL(page.url()).origin !== 'https://pagostore.garena.com') throw new Error('PagoStore cambió a una página inesperada.');
-  const visible = await page.locator('body').innerText().catch(()=>'');
+  let info;
+  try {
+    // Read only the current page's own rendered text and location. No request
+    // interception, fingerprint modification, credentials or control bypass.
+    info=await page.evaluate(()=>({
+      origin:location.origin,
+      title:document.title,
+      visible:document.body?.innerText||''
+    }));
+  }catch { throw new Error('No se pudo comprobar la página abierta de PagoStore (PAGE_STATE).'); }
+  if(info?.origin !== 'https://pagostore.garena.com') throw new Error('PagoStore cambió a una página inesperada.');
+  const visible = String(info.title||'')+' '+String(info.visible||'');
   if (/verify (?:that )?you are human|verifica que eres humano|comprobando que eres humano|access denied|captcha|too many requests/i.test(visible)) {
     throw new Error('PagoStore requiere una verificación o ha limitado la consulta. No intentamos sortearla.');
   }
