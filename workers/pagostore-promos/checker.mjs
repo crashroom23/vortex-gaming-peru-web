@@ -167,12 +167,17 @@ async function loginWithId(page,id) {
   await input.waitFor({state:'visible',timeout:TIMEOUT});
   await input.fill(id);
   await page.getByRole('button',{name:'Iniciar Sesión',exact:true}).click({timeout:TIMEOUT});
-  // Public player-ID login must finish and remove the player-ID input.
+  // Confirm the real account panel, not just disappearance of the input.
+  // The provider may be slower in a remote session and shows a post-login ad.
   // Stop rather than doing social login, payments, or solving a challenge.
-  try { await input.waitFor({state:'hidden',timeout:TIMEOUT}); }
-  catch {
+  try {
+    await page.waitForFunction(({player})=>{
+      const txt=document.querySelector('#login-section')?.innerText||'';
+      return /Nombre de usuario/i.test(txt) && /ID de jugador/i.test(txt) && txt.includes(player);
+    },{player:id},{timeout:12500});
+  }catch {
     await checkChallenge(page);
-    throw new Error('No se pudo validar el ID. Comprueba que sea correcto o que PagoStore esté disponible.');
+    throw new Error('No se pudo confirmar la cuenta del ID en PagoStore después de esperar la respuesta. No significa que el ID sea inválido.');
   }
   await checkChallenge(page);
   await dismissPromoDialog(page);
@@ -201,22 +206,9 @@ export async function verify(id, env) {
   const deadline=Date.now()+SESSION_MS;
   let timer;
   const work=async()=>{
-    if (!baselineCache || Date.now()-baselineCache.time>300000) {
-      phase='contexto de referencia';
-      const ctx=await browser.newContext({locale:'es-DO'});
-      try{
-        const page=await ctx.newPage();
-        page.setDefaultTimeout(TIMEOUT);
-        phase='carga de referencia';
-        await ensurePage(page);
-        phase='lectura de referencia';
-        baselineCache={...(await scan(page,Math.min(deadline-22000,Date.now()+18000))),time:Date.now()};
-      }catch(error){
-        // Do not continue after a rejected access check or bot challenge.
-        if(/^PagoStore/.test(String(error?.message)))throw error;
-        baselineCache=null;
-      }finally{await ctx.close().catch(()=>{});}
-    }
+    // Read the authenticated quote first; a visibly crossed-out regular price
+    // is sufficient evidence for a discount without an anonymous comparison.
+    let player;
     phase='contexto del jugador';
     const ctx=await browser.newContext({locale:'es-DO'});
     try{
@@ -227,13 +219,33 @@ export async function verify(id, env) {
       phase='validación del ID';
       await loginWithId(page,id.trim());
       phase='lectura de precios';
-      const player=await scan(page,deadline-2000);
-      const results=player.amounts.map(diamonds=>({diamonds,...evaluatePackage(player.quotes[diamonds],baselineCache?.quotes[diamonds])}));
-      const discounts=results.filter(r=>r.status==='discount');
-      const unknown=results.filter(r=>r.status==='unknown').length+player.unknownLabels;
-      const complete=unknown===0;
-      return {status:discounts.length?'discounts':complete?'none':'partial',region:'República Dominicana',method:'PayPal',discounts,checked:results.length,unknown,complete,checkedAt:new Date().toISOString()};
+      player=await scan(page,deadline-2000);
     }finally{await ctx.close().catch(()=>{});}
+    const currentBaseline=baselineCache && Date.now()-baselineCache.time<=300000 ? baselineCache:null;
+    let results=player.amounts.map(diamonds=>({diamonds,...evaluatePackage(player.quotes[diamonds],currentBaseline?.quotes[diamonds])}));
+    // Anonymous comparison is optional and is attempted only when time remains.
+    // Failure to read it must not turn an unconfirmed package into a "no promo".
+    if(!currentBaseline && results.some(r=>r.status==='unknown') && Date.now()+16000<deadline){
+      phase='contexto de referencia';
+      const reference=await browser.newContext({locale:'es-DO'});
+      try{
+        const page=await reference.newPage();
+        page.setDefaultTimeout(TIMEOUT);
+        phase='carga de referencia';
+        await ensurePage(page);
+        phase='lectura de referencia';
+        baselineCache={...(await scan(page,deadline-3000)),time:Date.now()};
+        results=player.amounts.map(diamonds=>({diamonds,...evaluatePackage(player.quotes[diamonds],baselineCache.quotes[diamonds])}));
+      }catch(error){
+        // Stop on any actual denial or verification challenge from PagoStore.
+        if(/^PagoStore/.test(String(error?.message)))throw error;
+        baselineCache=null;
+      }finally{await reference.close().catch(()=>{});}
+    }
+    const discounts=results.filter(r=>r.status==='discount');
+    const unknown=results.filter(r=>r.status==='unknown').length+player.unknownLabels;
+    const complete=unknown===0;
+    return {status:discounts.length?'discounts':complete?'none':'partial',region:'República Dominicana',method:'PayPal',discounts,checked:results.length,unknown,complete,checkedAt:new Date().toISOString()};
   };
   try {
     return await Promise.race([work(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('No se pudo completar la consulta dentro del tiempo previsto.')),SESSION_MS);})]);
