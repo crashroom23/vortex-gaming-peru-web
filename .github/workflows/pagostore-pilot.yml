@@ -1,4 +1,5 @@
 name: Enable time-limited PagoStore preview pilot
+# Verified post-login event dialog handling for the authorized real test.
 on:
   push:
     branches:

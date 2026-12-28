@@ -116,6 +116,23 @@ async function scan(page,deadline) {
   return {quotes,amounts,unknownLabels};
 }
 
+async function dismissPromoDialog(page) {
+  // The actual post-login event advertisement is a portal with an event link
+  // and one close button. Never dismiss a CAPTCHA, unknown dialog or warning.
+  const portal=page.locator('#headlessui-portal-root').filter({
+    has:page.locator('a[href*="/event/6"]')
+  });
+  const close=portal.getByRole('button');
+  try { await portal.waitFor({state:'visible',timeout:2200}); }
+  catch { return; }
+  await checkChallenge(page);
+  if(await close.count()!==1 || !await close.isVisible())
+    throw new Error('PagoStore abrió un aviso que no se pudo identificar.');
+  await close.click({timeout:TIMEOUT});
+  await portal.waitFor({state:'hidden',timeout:TIMEOUT});
+  await checkChallenge(page);
+}
+
 async function loginWithId(page,id) {
   const input=page.getByPlaceholder(PLAYER_INPUT,{exact:true});
   await input.waitFor({state:'visible',timeout:TIMEOUT});
@@ -129,6 +146,12 @@ async function loginWithId(page,id) {
     throw new Error('No se pudo validar el ID. Comprueba que sea correcto o que PagoStore esté disponible.');
   }
   await checkChallenge(page);
+  await dismissPromoDialog(page);
+  const account=page.locator('#login-section');
+  await account.waitFor({state:'visible',timeout:TIMEOUT});
+  const accountText=await account.innerText();
+  if (!accountText.includes(id) || !/ID de jugador/i.test(accountText))
+    throw new Error('No se pudo confirmar el ID ingresado en PagoStore.');
   if(await page.getByRole('button',{name:'Iniciar Sesión',exact:true}).isVisible())throw new Error('No se pudo confirmar el estado del ID en PagoStore.');
   await page.getByRole('heading',{name:'Free Fire'}).waitFor({state:'visible',timeout:TIMEOUT});
 }
