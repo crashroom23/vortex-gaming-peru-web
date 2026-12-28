@@ -1,0 +1,102 @@
+name: Link PagoStore Worker to Pages preview
+on:
+  push:
+    branches:
+      - feature/pagostore-promos-rd
+    paths:
+      - '.github/workflows/link-pagostore-preview.yml'
+permissions:
+  contents: read
+concurrency:
+  group: vortex-pagostore-staging
+  cancel-in-progress: false
+jobs:
+  link:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Link only the identified preview environment
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          import json, os, re, urllib.request, urllib.error, urllib.parse
+          token = os.environ.get("CLOUDFLARE_API_TOKEN","")
+          account = os.environ.get("CLOUDFLARE_ACCOUNT_ID","")
+          if not token or not re.fullmatch(r"[0-9a-fA-F]{32}",account):
+              raise SystemExit("Missing or invalid Cloudflare deployment secrets")
+          base = f"https://api.cloudflare.com/client/v4/accounts/{account}"
+          def api(path, method="GET", payload=None):
+              body=None if payload is None else json.dumps(payload).encode()
+              req=urllib.request.Request(base+path,data=body,method=method,headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
+              try:
+                  with urllib.request.urlopen(req,timeout=30) as response:
+                      data=json.load(response)
+              except urllib.error.HTTPError as exc:
+                  raise SystemExit(f"Cloudflare request failed: HTTP {exc.code}")
+              if data.get("success") is not True:
+                  raise SystemExit("Cloudflare request was not successful")
+              return data
+          worker="vortex-pagostore-promos"
+          worker_list=api("/workers/scripts")["result"]
+          if not any(w.get("id")==worker for w in worker_list):
+              raise SystemExit("The isolated worker does not exist; no Pages changes made")
+          matches=[]
+          for n in range(1,51):
+              response=api(f"/pages/projects?page={n}&per_page=10")
+              projects=response["result"]
+              for p in projects:
+                  source=p.get("source") or {}
+                  cfg=source.get("config") or {}
+                  if (source.get("type")=="github" and str(cfg.get("owner","")).lower()=="crashroom23" and str(cfg.get("repo_name","")).lower()=="vortex-gaming-peru-web"):
+                      matches.append(p)
+              if len(projects)<10: break
+          else:
+              raise SystemExit("Project pagination limit reached")
+          if len(matches)!=1:
+              raise SystemExit("Could not uniquely identify the connected Pages project")
+          name=matches[0]["name"]
+          if not re.fullmatch(r"[a-z0-9-]+",name):
+              raise SystemExit("Unexpected Pages project name")
+          path="/pages/projects/"+urllib.parse.quote(name,safe="")
+          existing=api(path)["result"]
+          if not set(existing.get("domains") or []) & {"vortexperu.store","www.vortexperu.store"}:
+              raise SystemExit("The connected Pages project does not match the shop domain")
+          if existing.get("production_branch")!="main":
+              raise SystemExit("Unexpected production branch; no changes made")
+          configs=existing.get("deployment_configs") or {}
+          preview=configs.get("preview")
+          production=configs.get("production")
+          if not isinstance(preview,dict) or not isinstance(production,dict):
+              raise SystemExit("Could not verify both Pages environments")
+          binding="PAGOSTORE_PROMOS_SERVICE"
+          services=dict(preview.get("services") or {})
+          value=services.get(binding)
+          if value and (value.get("service")!=worker or value.get("environment") not in (None,"production") or value.get("entrypoint") not in (None,"")):
+              raise SystemExit("Existing preview binding has another target; no changes made")
+          if not value:
+              services[binding]={"service":worker,"environment":"production"}
+              api(path,"PATCH",{"deployment_configs":{"preview":{"services":services}}})
+          updated=api(path)["result"]
+          actual=updated["deployment_configs"]
+          if actual["production"]!=production:
+              raise SystemExit("Production config comparison changed; inspect before proceeding")
+          after=actual["preview"]
+          for key in set(preview)|set(after):
+              if key!="services" and preview.get(key)!=after.get(key):
+                  raise SystemExit("Unrelated preview settings changed; inspect before proceeding")
+          new=after.get("services") or {}
+          if new.get(binding,{}).get("service")!=worker or any(new.get(k)!=v for k,v in (preview.get("services") or {}).items()):
+              raise SystemExit("Preview service binding verification failed")
+          print("Pages preview bound to isolated worker; production settings unchanged")
+          print("Pages project: "+name)
+          print("Preview has existing RA Turnstile config: "+str(all(x in (after.get("env_vars") or {}) for x in ("RA_TURNSTILE_SITE_KEY","RA_TURNSTILE_SECRET"))))
+          deployments=api(path+"/deployments?per_page=10")["result"]
+          for d in deployments:
+              if d.get("environment")=="preview" and (d.get("deployment_trigger") or {}).get("metadata",{}).get("branch")=="feature/pagostore-promos-rd":
+                  print("Feature preview exists: "+str(d.get("url","")))
+                  break
+          else:
+              print("Feature preview not found among recent deployments")
+          PY
