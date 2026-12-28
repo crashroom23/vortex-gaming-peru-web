@@ -24,7 +24,7 @@ Crea un sitio/widget Turnstile para el dominio correspondiente y define sus vari
 - `PAGOSTORE_TURNSTILE_SECRET`: secreto del widget, exclusivamente en Cloudflare (Secret). Nunca en GitHub ni en archivos.
 - `PAGOSTORE_PROMOS_ENABLED=true`: habilitar exclusivamente en Preview cuando esté listo.
 
-El widget debe admitir el hostname específico de la vista previa. Si no está habilitado o configurado, el formulario informa que el servicio aún no está disponible. Solo si ya está autorizada la consulta automatizada y el entorno de pruebas está listo, cambia `PAGOSTORE_AUTOMATION_ENABLED` a `1` en el Worker. El valor por defecto del repositorio sigue en `0`.
+Si no se definió ninguna de las dos variables dedicadas, se reutiliza el par existente RA_TURNSTILE_SITE_KEY / RA_TURNSTILE_SECRET, siempre con acción pagostore_promos y hostname exacto; no se mezclan pares. El widget debe admitir el hostname específico de la vista previa. Si no está habilitado o configurado, el formulario informa que el servicio aún no está disponible. Solo si ya está autorizada la consulta automatizada y el entorno de pruebas está listo, cambia `PAGOSTORE_AUTOMATION_ENABLED` a `1` en el Worker. El valor por defecto del repositorio sigue en `0`.
 
 ### 3. Prueba de integración
 
@@ -46,7 +46,7 @@ Desde la raíz del repositorio (Node 24 recomendado para las pruebas ESM de Page
 node --test workers/pagostore-promos/*.test.mjs tests/paypal-promos-api.test.mjs
 ```
 
-Verifica detección del 50 %, rechazo del bono del 10 %, errores/paquetes sin confirmar, cuota y protección de la ruta Pages. Antes de desplegar, instala dependencias del Worker y ejecuta un dry run de Wrangler; no se ha hecho una prueba de compilación remota en este entorno.
+Verifica detección del 50 %, rechazo del bono del 10 %, errores/paquetes sin confirmar, cuota y protección de la ruta Pages. Antes de desplegar, instala dependencias del Worker y ejecuta un dry run de Wrangler; GitHub Actions ya confirmó la compilación y el despliegue inicial del Worker desactivado, así como el enlace de servicio exclusivo en Preview. La consulta real en PagoStore sigue pendiente.
 
 ## Documentación oficial
 

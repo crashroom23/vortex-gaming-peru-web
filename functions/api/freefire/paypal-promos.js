@@ -2,12 +2,20 @@
 const response = (data, status = 200) => Response.json(data, {
   status, headers: { 'cache-control':'no-store', 'x-content-type-options':'nosniff' }
 });
+// Reuse the existing store widget only when the dedicated pair is absent.
+// Never mix a dedicated site key with a different secret.
+const turnstile = env => {
+  const dedicated=env.PAGOSTORE_TURNSTILE_SITE_KEY || env.PAGOSTORE_TURNSTILE_SECRET;
+  return dedicated
+    ? {siteKey:env.PAGOSTORE_TURNSTILE_SITE_KEY,secret:env.PAGOSTORE_TURNSTILE_SECRET}
+    : {siteKey:env.RA_TURNSTILE_SITE_KEY,secret:env.RA_TURNSTILE_SECRET};
+};
 const ready = env => env.PAGOSTORE_PROMOS_ENABLED === 'true' &&
-  !!(env.PAGOSTORE_PROMOS_SERVICE && env.PAGOSTORE_TURNSTILE_SITE_KEY && env.PAGOSTORE_TURNSTILE_SECRET);
+  !!(env.PAGOSTORE_PROMOS_SERVICE && turnstile(env).siteKey && turnstile(env).secret);
 const problem = (message, status) => response({ok:false,message},status);
 export function onRequestGet({env}) {
   const enabled=ready(env);
-  return response({ready:enabled,siteKey:enabled ? env.PAGOSTORE_TURNSTILE_SITE_KEY : null});
+  return response({ready:enabled,siteKey:enabled ? turnstile(env).siteKey : null});
 }
 export async function onRequestPost({request,env}) {
   const url=new URL(request.url);
@@ -31,7 +39,7 @@ export async function onRequestPost({request,env}) {
   if(!token||token.length>2048)return problem('Completa la comprobación de seguridad.',403);
   const ip=request.headers.get('CF-Connecting-IP');
   try {
-    const body=new URLSearchParams({secret:env.PAGOSTORE_TURNSTILE_SECRET,response:token});
+    const body=new URLSearchParams({secret:turnstile(env).secret,response:token});
     if(ip)body.set('remoteip',ip);
     const challenge=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{
       method:'POST',body,signal:AbortSignal.timeout(8000)

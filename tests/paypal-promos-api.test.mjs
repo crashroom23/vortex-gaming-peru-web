@@ -32,3 +32,25 @@ test('only a valid challenge and consent invokes private service',async(t)=>{
   const accepted=await onRequestPost({env,request:request({uid:'123456789',consent:true,turnstileToken:token})});
   assert.equal(accepted.status,200);assert.equal(count,1);
 });
+
+test('existing store widget can be reused without exposing its secret',async()=>{
+  const env={PAGOSTORE_PROMOS_ENABLED:'true',PAGOSTORE_PROMOS_SERVICE:{},RA_TURNSTILE_SITE_KEY:'store-site',RA_TURNSTILE_SECRET:'store-secret'};
+  assert.deepEqual(await onRequestGet({env}).json(),{ready:true,siteKey:'store-site'});
+  assert.deepEqual(await onRequestGet({env:{...env,PAGOSTORE_TURNSTILE_SITE_KEY:'partial'}}).json(),{ready:false,siteKey:null});
+});
+test('reused widget still requires the distinct action and the exact hostname',async(t)=>{
+  let calls=0,action='ff_uid',hostname='vortex.example';
+  const env={PAGOSTORE_PROMOS_ENABLED:'true',RA_TURNSTILE_SITE_KEY:'store-site',RA_TURNSTILE_SECRET:'store-secret',
+    PAGOSTORE_PROMOS_SERVICE:{fetch:async()=>{calls++;return Response.json({status:'none'});}}};
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    assert.equal(init.body.get('secret'),'store-secret');
+    return Response.json({success:true,action,hostname});
+  });
+  const body={uid:'123456789',consent:true,turnstileToken:'fake'};
+  assert.equal((await onRequestPost({env,request:request(body)})).status,403);
+  action='pagostore_promos';hostname='other.example';
+  assert.equal((await onRequestPost({env,request:request(body)})).status,403);
+  hostname='vortex.example';
+  assert.equal((await onRequestPost({env,request:request(body)})).status,200);
+  assert.equal(calls,1);
+});
