@@ -24,6 +24,7 @@ export default {
     let input;
     try{input=await request.json();}catch{return fail('Solicitud inválida.',400);}
     if(typeof input?.uid!=='string'||!/^\d{8,12}$/.test(input.uid)||input.consent!==true)return fail('ID inválido o sin autorización.',400);
+    let phase='control de consultas';
     try{
       const quota=env.QUOTA.get(env.QUOTA.idFromName('global-verifier'));
       const reservation=await quota.fetch('https://quota.internal/reserve',{method:'POST'});
@@ -32,12 +33,17 @@ export default {
         return fail(data.reason==='daily'?'Se alcanzó el límite diario de consultas. Vuelve mañana.':'Hay otra consulta en curso. Espera un minuto.',429);
       }
       if(!reservation.ok)return fail('Control de consultas no disponible.',503);
+      phase='consulta al proveedor';
       return json(await verify(input.uid,env));
     }catch(error){
       const msg=String(error?.message||'');
-      if(/429|quota|limit|too many/i.test(msg))return fail('Se alcanzó el límite de consultas. Intenta más tarde.',429);
       if(/^(PagoStore|No se pudo|No fue posible|Activa)/.test(msg))return fail(msg,502);
-      return fail('PagoStore no respondió de forma verificable. Inténtalo más tarde.',502);
+      if(/429|quota|limit|too many/i.test(msg))return fail('Se alcanzó el límite de consultas. Intenta más tarde.',429);
+      // Never log the request or exception text: they may contain player data.
+      console.warn('promos_runtime_failure',phase);
+      return fail(phase==='control de consultas'
+        ? 'No se pudo acceder al control de consultas de Cloudflare (QUOTA).' 
+        : 'PagoStore no respondió de forma verificable. Inténtalo más tarde.',502);
     }
   }
 };

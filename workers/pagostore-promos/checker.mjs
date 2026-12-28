@@ -159,38 +159,60 @@ async function loginWithId(page,id) {
 export async function verify(id, env) {
   if (!validateId(id)) throw new Error('No se pudo validar el ID de jugador.');
   if (env.PAGOSTORE_AUTOMATION_ENABLED !== '1') throw new Error('Activa la consulta autorizada antes de continuar.');
-  const browser=await launch(env.BROWSER);
+  let browser;
+  try { browser=await launch(env.BROWSER); }
+  catch(error) {
+    const msg=String(error?.message||'');
+    if(/429|quota|limit|too many/i.test(msg)) throw new Error('429');
+    if(/not enabled|enable browser|browser.*(disabled|not available)|permission|forbidden|unauthoriz/i.test(msg))
+      throw new Error('No se pudo iniciar Browser Run. Revisa que el servicio esté habilitado en Cloudflare (BROWSER_CONFIG).');
+    throw new Error('No se pudo iniciar el navegador de Cloudflare (BROWSER_START).');
+  }
+  let phase='contexto de navegador';
   const deadline=Date.now()+SESSION_MS;
   let timer;
   const work=async()=>{
     if (!baselineCache || Date.now()-baselineCache.time>300000) {
+      phase='contexto de referencia';
       const ctx=await browser.newContext({locale:'es-DO'});
       try{
         const page=await ctx.newPage();
         page.setDefaultTimeout(TIMEOUT);
+        phase='carga de referencia';
         await ensurePage(page);
+        phase='lectura de referencia';
         baselineCache={...(await scan(page,Math.min(deadline-22000,Date.now()+18000))),time:Date.now()};
       }catch(error){
         // Do not continue after a rejected access check or bot challenge.
         if(/^PagoStore/.test(String(error?.message)))throw error;
         baselineCache=null;
-      }finally{await ctx.close();}
+      }finally{await ctx.close().catch(()=>{});}
     }
+    phase='contexto del jugador';
     const ctx=await browser.newContext({locale:'es-DO'});
     try{
       const page=await ctx.newPage();
       page.setDefaultTimeout(TIMEOUT);
+      phase='carga de PagoStore';
       await ensurePage(page);
+      phase='validación del ID';
       await loginWithId(page,id.trim());
+      phase='lectura de precios';
       const player=await scan(page,deadline-2000);
       const results=player.amounts.map(diamonds=>({diamonds,...evaluatePackage(player.quotes[diamonds],baselineCache?.quotes[diamonds])}));
       const discounts=results.filter(r=>r.status==='discount');
       const unknown=results.filter(r=>r.status==='unknown').length+player.unknownLabels;
       const complete=unknown===0;
       return {status:discounts.length?'discounts':complete?'none':'partial',region:'República Dominicana',method:'PayPal',discounts,checked:results.length,unknown,complete,checkedAt:new Date().toISOString()};
-    }finally{await ctx.close();}
+    }finally{await ctx.close().catch(()=>{});}
   };
   try {
     return await Promise.race([work(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('No se pudo completar la consulta dentro del tiempo previsto.')),SESSION_MS);})]);
-  }finally{clearTimeout(timer);await browser.close();}
+  }catch(error){
+    const msg=String(error?.message||'');
+    if(/^(PagoStore|No se pudo|No fue posible|Activa)/.test(msg))throw error;
+    if(/429|quota|limit|too many/i.test(msg))throw new Error('429');
+    // Forward only a stable, non-sensitive diagnostic; never echo exception details.
+    throw new Error('No se pudo completar la etapa: '+phase+'.');
+  }finally{clearTimeout(timer);await browser.close().catch(()=>{});}
 }
