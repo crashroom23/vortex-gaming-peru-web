@@ -30,3 +30,17 @@
 /hexz-admin.js
   Cache-Control: no-store
   X-Content-Type-Options: nosniff
+
+
+/recarga.js
+  Cache-Control: no-store
+  X-Content-Type-Options: nosniff
+/recarga-model.mjs
+  Cache-Control: no-store
+  X-Content-Type-Options: nosniff
+/recarga-six.js
+  Cache-Control: no-store
+  X-Content-Type-Options: nosniff
+/recarga-model-six.mjs
+  Cache-Control: no-store
+  X-Content-Type-Options: nosniff

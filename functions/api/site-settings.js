@@ -1,4 +1,5 @@
 import {readSettings, validSettings} from '../lib/site-settings.js';
+import {hexzStoreIds} from '../lib/hexz-products.js';
 
 const storefrontHosts = new Set([
   'vortexperu.store',
@@ -33,7 +34,11 @@ export async function onRequest({request,env}) {
       const data = await readSettings(db);
       if (!isAdmin) {
         const legacy = env.VORTEX_STOREFRONT_MODE === 'legacy';
-        data.settings = {...data.settings, payment:legacy ? {whatsapp:data.settings.payment?.whatsapp || '', qr:data.settings.payment?.qr || '', yapeNumber:data.settings.payment?.yapeNumber || ''} : {whatsapp:'',qr:'',yapeNumber:''}};
+        // Preserve the complete private admin settings. Older cached storefront scripts also
+        // consult this public endpoint: flag every non-linked package as hidden for them.
+        const products = Object.fromEntries(Object.entries(data.settings.products || {}).map(([id,product])=>
+          [id,hexzStoreIds.includes(Number(id))?product:{...product,visible:false}]));
+        data.settings = {...data.settings, products, payment:legacy ? {whatsapp:data.settings.payment?.whatsapp || '', qr:data.settings.payment?.qr || '', yapeNumber:data.settings.payment?.yapeNumber || ''} : {whatsapp:'',qr:'',yapeNumber:''}};
       }
       return reply(data);
     }

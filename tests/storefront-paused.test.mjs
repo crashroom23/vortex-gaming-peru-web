@@ -26,3 +26,17 @@ test('primary screen clearly states there is no real payment and has no payment 
  assert.match(html,/Simular pago/);
  assert.doesNotMatch(html,/wa\.me|vortex-yape\.jpeg|Pagar ahora/);
 });
+
+test('public settings hide six unlinked packages for older cached clients, without changing saved admin catalog',async()=>{
+ const response=await settings({request:req('/api/site-settings'),env:{}});
+ const data=await response.json();
+ const visible=Object.entries(data.settings.products).filter(([,p])=>p.visible).map(([id])=>Number(id));
+ assert.deepEqual(visible,[100,310,520,1060,2180,5600]);
+ assert.equal(data.settings.products[220].visible,false);
+ const {defaults}=await import('../functions/lib/site-settings.js');
+ assert.equal(defaults.products[220].visible,true);
+ for(const name of ['index.html','recarga.html']){
+  const html=readFileSync(new URL('../public/'+name,import.meta.url),'utf8');
+  assert.match(html,/src="\/recarga-six\.js"/);
+ }
+});
