@@ -6,7 +6,8 @@ import {readSettings} from '../lib/site-settings.js';
 const storefrontHosts = new Set([
   'vortexperu.store',
   'vortex-gaming-peru-web.pages.dev',
-  'preview-gamer-aura-v2.vortex-gaming-peru-web.pages.dev'
+  'preview-gamer-aura-v2.vortex-gaming-peru-web.pages.dev',
+  'preview-yape-auto.vortex-gaming-peru-web.pages.dev'
 ]);
 const reply = (body, status = 200) => Response.json(body, {status, headers:{'Cache-Control':'no-store'}});
 const walletPurchasesEnabled = false;

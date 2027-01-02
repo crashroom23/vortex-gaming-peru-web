@@ -835,6 +835,7 @@
     $('[data-account-view="orders"]').focus();
   });
   $('#account-topup').addEventListener('click', () => openTopUp(accountUsername, 'account-modal'));
+  if (location.hostname === 'preview-yape-auto.vortex-gaming-peru-web.pages.dev') $('#yape-pilot-link').hidden = false;
 
   function historyProduct(id) {
     const diamond = byId.get(id);

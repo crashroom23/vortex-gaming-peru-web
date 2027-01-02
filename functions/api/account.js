@@ -1,7 +1,8 @@
 const storefrontHosts = new Set([
   'vortexperu.store',
   'vortex-gaming-peru-web.pages.dev',
-  'preview-gamer-aura-v2.vortex-gaming-peru-web.pages.dev'
+  'preview-gamer-aura-v2.vortex-gaming-peru-web.pages.dev',
+  'preview-yape-auto.vortex-gaming-peru-web.pages.dev'
 ]);
 const cookieName = '__Host-vortex-session';
 const sessionSeconds = 7 * 24 * 60 * 60;

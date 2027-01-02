@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Recarga de prueba · Vortex Perú</title>
+<link rel="stylesheet" href="/yape-pilot.css"><script src="/yape-pilot.js" defer></script>
+</head>
+<body><main>
+  <a class="back" href="/">← Vortex Perú</a>
+  <header><div class="brand">VORTEX <span>PERÚ</span></div><div class="pill">PRUEBA INTERNA</div></header>
+  <h1>Recarga tu saldo</h1>
+  <p class="notice">Entorno aislado de pruebas. No envíes dinero. No se muestra un QR ni se realizan recargas reales.</p>
+  <section class="balance"><span>Saldo de prueba</span><strong id="balance">—</strong></section>
+  <p id="status" role="status" aria-live="polite">Consultando disponibilidad…</p>
+  <section id="create" hidden>
+    <h2>1. Solicita una recarga</h2>
+    <form id="create-form">
+      <label for="name">Primer nombre del titular que paga</label>
+      <input id="name" required maxlength="40" autocomplete="off" placeholder="Ej. Carlos">
+      <label for="amount">Monto deseado (soles)</label>
+      <input id="amount" required type="number" min="1" max="499" step=".01" inputmode="decimal" value="10">
+      <button>Generar importe de prueba</button>
+    </form>
+  </section>
+  <section id="check" hidden>
+    <h2>2. Verifica un depósito de prueba</h2>
+    <div class="amount"><span>Importe exacto asignado</span><strong id="exact">—</strong></div>
+    <p>Se asignan céntimos adicionales para distinguir pagos. El saldo de prueba aumenta por el importe exacto, sin descontar esos céntimos. No realices un pago real aquí.</p>
+    <p id="expiry"></p>
+    <form id="verify-form">
+      <label for="verify-name">Primer nombre del titular</label>
+      <input id="verify-name" required maxlength="40" autocomplete="off" placeholder="Ej. Carlos">
+      <label for="verify-code">Código de seguridad del comprobante (3 dígitos)</label>
+      <input id="verify-code" required maxlength="3" inputmode="numeric" pattern="[0-9]{3}" autocomplete="off" placeholder="000">
+      <small>No es una clave de acceso ni un código de aprobación de 6 dígitos. Hasta 3 intentos.</small>
+      <button>Verificar abono de prueba</button>
+    </form>
+  </section>
+  <section><h2>Historial de depósitos de prueba</h2><div id="history">—</div></section>
+  <button class="secondary" id="refresh" type="button">Actualizar estado</button>
+</main></body></html>

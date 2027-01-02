@@ -1,0 +1,16 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'store.vortexperu.receiver'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'store.vortexperu.receiver'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1-pilot'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
