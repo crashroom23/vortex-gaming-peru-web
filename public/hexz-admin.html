@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="referrer" content="no-referrer">
+<title>Hexz · Vortex Perú</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#0a101b;color:#eef2ff}*{box-sizing:border-box}body{margin:0}main{max-width:960px;margin:46px auto;padding:20px}header{border-bottom:1px solid #26364c;margin-bottom:24px;padding-bottom:17px}h1{font-size:28px;margin:6px 0}h2{font-size:20px}p{color:#aab8d0;line-height:1.55}.badge{color:#ffd384;font-size:13px;font-weight:700}.panel{border:1px solid #26364c;background:#121d2d;border-radius:14px;padding:22px;margin:15px 0}label{display:block;font-weight:650;margin-bottom:9px}input{width:100%;padding:12px;border:1px solid #3a4b63;background:#0a101b;color:inherit;border-radius:8px;font:inherit}button{padding:11px 15px;border:0;border-radius:8px;color:white;background:#245ed9;font:inherit;font-weight:650;cursor:pointer}button.secondary{background:#27394e}button:disabled{opacity:.45;cursor:wait}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.scroll{overflow:auto;margin-top:16px}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:9px;border-bottom:1px solid #26364c;overflow-wrap:anywhere}.id{font-family:monospace;min-width:170px}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#cbd5e1}#message{min-height:24px;color:#9bd4ff}.amount{font-size:24px;font-weight:750}.sub{font-size:12px}.ok{color:#8df0af}.error{color:#ff9292}a{color:#a5caff}footer{margin-top:25px}
+</style>
+<script src="/hexz-admin.js" defer></script>
+</head>
+<body>
+<main>
+<header><div class="badge">MODO SOLO CONSULTA · SIN COMPRAS</div><h1>Proveedor Hexz</h1><p>Panel privado de Vortex Perú. La llave de Hexz se guarda únicamente como secreto de Cloudflare.</p></header>
+<section class="panel"><label for="admin-key">Clave de administrador de Vortex</label><input id="admin-key" type="password" autocomplete="off" spellcheck="false" placeholder="VORTEX_ADMIN_KEY"><div class="actions"><button id="ping">Comprobar conexión</button><button id="balance" class="secondary">Consultar saldo</button><button id="catalog" class="secondary">Catálogo Free Fire LATAM</button><button id="clear" class="secondary">Cerrar sesión</button></div><p id="message" role="status" aria-live="polite"></p><div id="balance-result" hidden></div></section>
+<section id="catalog-result" class="panel" hidden><h2>Recargas directas · Free Fire LATAM</h2><p id="verify-product"></p><div class="scroll"><table><thead><tr><th>Producto</th><th>ID Hexz</th><th>Costo proveedor</th><th>Stock</th></tr></thead><tbody id="products"></tbody></table></div></section>
+<section class="panel"><h2>Consultar pedido existente</h2><label for="order-id">ID o referencia de Hexz</label><input id="order-id" autocomplete="off" placeholder="Referencia del pedido"><div class="actions"><button id="order-status" class="secondary">Consultar estado</button></div><pre id="order-result"></pre></section>
+<footer><a href="/">Volver a la tienda</a></footer>
+</main>
+</body>
+</html>

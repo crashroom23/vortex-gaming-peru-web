@@ -1,4 +1,5 @@
 import {takeAttempt} from "../account.js";
+import {hexzSelected,hexzReady,validateHexzPlayer,HexzError} from "../../lib/hexz.js";
 
 const BASE = "https://panel.recargasamerica.com/api/v1";
 const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -18,10 +19,14 @@ export async function onRequestPost({ request, env }) {
     return reply({ ok: false, code: "BAD_ORIGIN", message: "Origen no autorizado." }, 403);
   }
 
+  const useHexz=hexzSelected(env);
   const productId = Number(env.RA_FF_PRECHECK_PRODUCT_ID || 5);
-  if (!env.ORDERS_DB || !env.RA_API_KEY || env.RA_VALIDATE_ENABLED !== "true" ||
+  if (useHexz && !hexzReady(env)) {
+    return reply({ok:false,code:"HEXZ_NOT_READY",message:"La verificación de Hexz todavía no está habilitada."},503);
+  }
+  if (!useHexz && (!env.ORDERS_DB || !env.RA_API_KEY || env.RA_VALIDATE_ENABLED !== "true" ||
       !env.RA_TURNSTILE_SITE_KEY || !env.RA_TURNSTILE_SECRET ||
-      !Number.isSafeInteger(productId) || productId <= 0) {
+      !Number.isSafeInteger(productId) || productId <= 0)) {
     return reply({ ok: false, code: "NOT_READY", message: "La verificación de jugadores todavía no está habilitada." }, 503);
   }
 
@@ -73,7 +78,7 @@ export async function onRequestPost({ request, env }) {
 
   try {
     const now = Math.floor(Date.now() / 1000);
-    const key = new TextEncoder().encode(env.RA_API_KEY + ":" + (ip || "unknown"));
+    const key = new TextEncoder().encode((useHexz ? env.HEXZ_API_KEY : env.RA_API_KEY) + ":" + (ip || "unknown"));
     const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", key));
     const scope = Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
     if (!await takeAttempt(env.ORDERS_DB, "uid:client:" + scope, now, 12) ||
@@ -84,6 +89,15 @@ export async function onRequestPost({ request, env }) {
     return reply({ ok: false, code: "LIMIT_UNAVAILABLE", message: "La verificación no está disponible en este momento." }, 503);
   }
 
+  if (useHexz) {
+    try { return reply(await validateHexzPlayer(env,uid)); }
+    catch (error) {
+      const limited=error instanceof HexzError&&error.status===429;
+      const setup=error instanceof HexzError&&error.code==="HEXZ_PRODUCT_NOT_CONFIGURED";
+      return reply({ok:false,code:limited?"RATE_LIMIT":setup?"HEXZ_PRODUCT_NOT_CONFIGURED":"HEXZ_UNAVAILABLE",
+        message:limited?"El proveedor limitó temporalmente las consultas.":setup?"El producto de verificación aún no está configurado.":"La validación de Hexz no está disponible."},limited?429:setup?503:502);
+    }
+  }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
@@ -132,3 +146,4 @@ export async function onRequestPost({ request, env }) {
     clearTimeout(timeout);
   }
 }
+
