@@ -30,6 +30,6 @@ export async function onRequest({request,env}) {
   }catch(error){
     if(error instanceof HexzError)return reply({ok:false,code:error.code,providerStatus:error.status,requestId:error.requestId},
       error.status===429?429:error.status===422?422:503);
-    return reply({ok:false,code:'HEXZ_UNAVAILABLE'},503);
+    return reply({ok:false,code:'HEXZ_INTERNAL_ERROR'},503);
   }
 }

@@ -50,14 +50,33 @@ async function signedHeaders(key, method, path, raw, idem) {
 async function call(env, method, path, body=null, idem=null) {
   const key = parseLiveKey(env.HEXZ_API_KEY);
   const raw = body === null ? '' : JSON.stringify(body);
-  const headers = await signedHeaders(key,method,path,raw,idem);
+  let headers;
+  try { headers = await signedHeaders(key,method,path,raw,idem); }
+  catch { throw new HexzError('HEXZ_SIGNING_ERROR',502); }
+  // Cloudflare compatibility dates before 2026-12-22 may not support redirect:'error'.
+  // 'manual' works on older runtimes too; reject 3xx explicitly, never forward credentials.
+  const controller = new AbortController();
+  const timer = setTimeout(()=>controller.abort(),12000);
   let res, data;
   try {
-    res = await fetch(BASE+path,{method,headers,body:body===null?undefined:raw,redirect:'error',signal:AbortSignal.timeout(12000)});
-    data = await res.json();
-  } catch {
-    throw new HexzError('HEXZ_UNAVAILABLE',502);
-  }
+    try {
+      res = await fetch(BASE+path,{method,headers,body:body===null?undefined:raw,redirect:'manual',signal:controller.signal});
+    } catch {
+      throw new HexzError(controller.signal.aborted?'HEXZ_TIMEOUT':'HEXZ_CONNECTION_ERROR',502);
+    }
+    if (res.status>=300 && res.status<400) {
+      try { await res.body?.cancel(); } catch {}
+      throw new HexzError('HEXZ_REDIRECT_BLOCKED',res.status);
+    }
+    if (res.headers.get('cf-mitigated')==='challenge') {
+      try { await res.body?.cancel(); } catch {}
+      throw new HexzError('HEXZ_PROVIDER_CHALLENGE',res.status);
+    }
+    try { data = await res.json(); }
+    catch {
+      throw new HexzError(controller.signal.aborted?'HEXZ_TIMEOUT':'HEXZ_NON_JSON_RESPONSE',res.status);
+    }
+  } finally { clearTimeout(timer); }
   if (!res.ok) {
     const code = typeof data?.error?.code === 'string' && /^[a-z0-9_]{1,64}$/.test(data.error.code) ? data.error.code : 'HEXZ_UPSTREAM_ERROR';
     const requestId = typeof data?.error?.request_id === 'string' && idPattern.test(data.error.request_id) ? data.error.request_id : null;

@@ -26,7 +26,7 @@ test('HMAC matches independent Node implementation, unique nonce, no secret or B
   const nonces=new Set();
   await withFetch(async(url,opts)=>{
     const u=new URL(url);assert.equal(u.origin,'https://distribution.hexzrecargas.com');
-    assert.equal(opts.redirect,'error');
+    assert.equal(opts.redirect,'manual');
     const h=opts.headers;assert.equal(h['X-Hexz-Key'],keyId);
     assert.ok(!JSON.stringify(h).includes(secret));assert.equal(h.Authorization,undefined);
     assert.match(h['X-Hexz-Nonce'],/^[a-f0-9]{32}$/);
@@ -100,4 +100,37 @@ test('existing order status is read-only and does not treat PIN count as deliver
   },async()=>{
     const result=await orderStatusHexz(env,'order-123');assert.equal(result.status,'processing');assert.equal(result.items[0].delivered_quantity,0);
   });
+});
+
+test('older Workers runtime: manual redirect mode, no forwarded authentication, blocked redirect',async()=>{
+  let calls=0;
+  await withFetch(async(url,opts)=>{
+    calls++;
+    if(opts.redirect==='error')throw new TypeError('Unsupported redirect mode');
+    assert.equal(opts.redirect,'manual');
+    assert.equal(new URL(url).origin,'https://distribution.hexzrecargas.com');
+    return new Response(null,{status:302,headers:{Location:'https://other.example/ping'}});
+  },async()=>{
+    const res=await admin({request:request('ping'),env});
+    const data=await res.json();
+    assert.equal(data.code,'HEXZ_REDIRECT_BLOCKED');
+    assert.equal(data.providerStatus,302);
+    assert.equal(calls,1);
+  });
+});
+test('private diagnostic distinguishes JSON auth error, challenge, non-JSON, and network failures',async()=>{
+  for (const [factory,expected,providerStatus] of [
+    [()=>json({error:{code:'invalid_api_key',request_id:'safe-reference'}},401),'invalid_api_key',401],
+    [()=>new Response('<html>blocked</html>',{status:403,headers:{'cf-mitigated':'challenge'}}),'HEXZ_PROVIDER_CHALLENGE',403],
+    [()=>new Response('<html>unavailable</html>',{status:503}),'HEXZ_NON_JSON_RESPONSE',503],
+    [()=>{throw new TypeError('private error must not leak')},'HEXZ_CONNECTION_ERROR',502]
+  ]) {
+    await withFetch(async()=>factory(),async()=>{
+      const res=await admin({request:request('ping'),env});
+      const data=await res.json();
+      assert.equal(data.code,expected);assert.equal(data.providerStatus,providerStatus);
+      assert.ok(!JSON.stringify(data).includes('private error'));
+      assert.ok(!JSON.stringify(data).includes('<html>'));
+    });
+  }
 });

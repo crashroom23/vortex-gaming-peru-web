@@ -24,6 +24,13 @@ async function query(action){
     const data=await response.json();
     if(!response.ok||data.ok!==true) {
       const help={
+        HEXZ_CONNECTION_ERROR:'Cloudflare no logró establecer conexión con Hexz.',
+        HEXZ_TIMEOUT:'Hexz no respondió dentro del tiempo de espera.',
+        HEXZ_REDIRECT_BLOCKED:'Hexz respondió con una redirección, bloqueada para proteger la llave.',
+        HEXZ_PROVIDER_CHALLENGE:'La protección del proveedor bloqueó la consulta automática.',
+        HEXZ_NON_JSON_RESPONSE:'Hexz devolvió una respuesta que no cumple el formato JSON de su API.',
+        HEXZ_SIGNING_ERROR:'No se pudo preparar la firma HMAC en Cloudflare.',
+        HEXZ_INTERNAL_ERROR:'Ocurrió un error interno al preparar la consulta.',
         HEXZ_KEY_MISSING:'Falta el secreto HEXZ_API_KEY en Cloudflare.',
         HEXZ_LIVE_KEY_REQUIRED:'La llave debe ser real (hxd_live_…) y estar completa.',
         invalid_api_key:'Hexz rechazó la llave. Verifica su vigencia y configuración.',
@@ -32,7 +39,7 @@ async function query(action){
         UNAUTHORIZED:'Clave de administrador incorrecta.',
         HEXZ_BAD_ORDER_ID:'Ingresa un ID o referencia de pedido válido.'
       };
-      throw new Error((help[data.code]||'No se pudo completar la consulta: '+String(data.code||response.status))+(data.requestId?' · Referencia: '+data.requestId:''));
+      throw new Error((help[data.code]||'No se pudo completar la consulta: '+String(data.code||response.status))+(data.providerStatus?' · HTTP '+data.providerStatus:'')+(data.requestId?' · Referencia: '+data.requestId:''));
     }
     message('Consulta correcta. No se ha realizado ninguna compra.');
     if(action==='balance'){
