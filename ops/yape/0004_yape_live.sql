@@ -1,4 +1,4 @@
--- Candidate migration. Only apply to a verified backup/staging DB until an explicit go-live.
+-- Create only in the dedicated VORTEX_WALLET_DB (or an isolated staging copy). Never use shared ORDERS_DB.
 CREATE TABLE yape_live_intents (
   id TEXT PRIMARY KEY,
   username TEXT NOT NULL REFERENCES preview_accounts(username),
@@ -49,5 +49,6 @@ BEGIN
 END;
 CREATE TABLE yape_live_receiver (
   id INTEGER PRIMARY KEY CHECK(id=1),
-  last_seen INTEGER NOT NULL
+  last_seen INTEGER NOT NULL,
+  credential_hash TEXT NOT NULL CHECK(length(credential_hash)=64)
 );

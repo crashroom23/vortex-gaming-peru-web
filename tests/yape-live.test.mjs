@@ -14,7 +14,7 @@ async function setup(){
  sql.exec('PRAGMA foreign_keys=ON;');
  for(const f of ['0002_preview_accounts.sql','0003_preview_wallet.sql'])sql.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
  sql.exec(readFileSync(new URL('../ops/yape/0004_yape_live.sql',import.meta.url),'utf8'));
- sql.prepare('INSERT INTO yape_live_receiver(id,last_seen) VALUES(1,?)').run(epoch());
+ sql.prepare('INSERT INTO yape_live_receiver(id,last_seen,credential_hash) VALUES(1,?,?)').run(epoch(),await digest(device));
  for(const [name,t] of [['carlos',auth],['maria',other]]){
   sql.prepare('INSERT INTO preview_accounts(username,salt,password_hash) VALUES(?,?,?)').run(name,'salt','hash');
   sql.prepare('INSERT INTO preview_sessions(token_hash,username,expires_at) VALUES(?,?,?)').run(await digest(t),name,epoch()+1000);
@@ -24,7 +24,7 @@ async function setup(){
    async run(){return sql.prepare(query).run(...args);},
    async all(){return {results:sql.prepare(query).all(...args)};}
  };}};}};
- const env={YAPE_LIVE_MODE:'auto',ORDERS_DB:db,YAPE_LIVE_DEVICE_TOKEN:device,YAPE_LIVE_MATCH_SECRET:secret,YAPE_LIVE_REVIEW_TOKEN:'f'.repeat(64),YAPE_LIVE_RECIPIENT_PHONE:'900000000',YAPE_LIVE_RECIPIENT_NAME:'Titular de prueba'};
+ const env={YAPE_LIVE_MODE:'auto',VORTEX_WALLET_DB:db,YAPE_LIVE_MATCH_SECRET:secret,VORTEX_ADMIN_KEY:'f'.repeat(64),YAPE_LIVE_RECIPIENT_PHONE:'900000000',YAPE_LIVE_RECIPIENT_NAME:'Titular de prueba'};
  async function request(body,opts={}){
  const url=opts.url||host, headers={'Content-Type':'application/json','Origin':url,'Cookie':'__Host-vortex-session='+(opts.cookie??auth),'CF-Connecting-IP':'192.0.2.1'};
  if(opts.bearer)headers.Authorization='Bearer '+opts.bearer;
@@ -123,9 +123,9 @@ test('review mode reserves receipt but credits only with independent operator co
  assert.equal((await request(null,{env:review})).body.balanceCents,0);
  const approve={action:'approve',id:order.id,reference:'OPER-1234',confirmedInYape:true};
  assert.equal((await request(approve,{env:review,bearer:device})).status,401);
- assert.equal((await request({...approve,confirmedInYape:false},{env:review,bearer:review.YAPE_LIVE_REVIEW_TOKEN})).status,400);
- assert.equal((await request(approve,{env:review,bearer:review.YAPE_LIVE_REVIEW_TOKEN})).body.order.status,'credited');
- assert.equal((await request(approve,{env:review,bearer:review.YAPE_LIVE_REVIEW_TOKEN})).body.order.status,'credited');
+ assert.equal((await request({...approve,confirmedInYape:false},{env:review,bearer:review.VORTEX_ADMIN_KEY})).status,400);
+ assert.equal((await request(approve,{env:review,bearer:review.VORTEX_ADMIN_KEY})).body.order.status,'credited');
+ assert.equal((await request(approve,{env:review,bearer:review.VORTEX_ADMIN_KEY})).body.order.status,'credited');
  assert.equal(sql.prepare('SELECT COUNT(*) n FROM preview_wallet_movements').get().n,1);
 });
 test('rolling per-account automatic cap preserves verified receipt without excess credit',async()=>{
@@ -144,7 +144,7 @@ test('production rejects pilot token and missing recipient details',async()=>{
  const {request,env}=await setup();
  assert.equal((await request({action:'ping'},{bearer:'a'.repeat(64)})).status,401);
  assert.equal((await request(null,{env:{...env,YAPE_LIVE_RECIPIENT_PHONE:''}})).status,503);
- assert.equal((await request(null,{env:{...env,YAPE_LIVE_REVIEW_TOKEN:device}})).status,503);
+ assert.equal((await request(null,{env:{...env,VORTEX_ADMIN_KEY:secret}})).status,503);
 });
 test('manual approval cannot credit two different receipts using same bank reference',async()=>{
  const {request,sql,env}=await setup(),review={...env,YAPE_LIVE_MODE:'review'};
@@ -153,14 +153,14 @@ test('manual approval cannot credit two different receipts using same bank refer
   const order=(await request({action:'start',cents:1000,firstName:'Carlos'},{env:review,cookie})).body.order;
   await request(event(order,'042',String(i+1).repeat(64)),{bearer:device,env:review});
   assert.equal((await request({action:'verify',id:order.id,firstName:'Carlos',code:'042'},{env:review,cookie})).body.order.status,'verified');
-  const result=await request({action:'approve',id:order.id,reference:'OPER-5678',confirmedInYape:true},{env:review,bearer:review.YAPE_LIVE_REVIEW_TOKEN});
+  const result=await request({action:'approve',id:order.id,reference:'OPER-5678',confirmedInYape:true},{env:review,bearer:review.VORTEX_ADMIN_KEY});
   assert.equal(result.status,i?409:200);
  }
  assert.equal(sql.prepare('SELECT COUNT(*) n FROM preview_wallet_movements').get().n,1);
 });
 
 test('setup mode allows only authenticated receiver ping; real deposits remain disabled',async()=>{
- const {request,sql,env}=await setup(),enroll={YAPE_LIVE_MODE:'setup',ORDERS_DB:env.ORDERS_DB,YAPE_LIVE_DEVICE_TOKEN:device};
+ const {request,sql,env}=await setup(),enroll={YAPE_LIVE_MODE:'setup',VORTEX_WALLET_DB:env.VORTEX_WALLET_DB,VORTEX_ADMIN_KEY:env.VORTEX_ADMIN_KEY};
  assert.equal((await request(null,{env:enroll})).status,503);
  assert.equal((await request({action:'ping'},{env:enroll,bearer:'wrong'})).status,401);
  assert.equal((await request({action:'ping',listenerActive:true},{env:enroll,bearer:device})).status,200);
@@ -168,4 +168,22 @@ test('setup mode allows only authenticated receiver ping; real deposits remain d
  assert.equal((await request({action:'receive',id:'1'.repeat(64),firstName:'Carlos',cents:1055,code:'042',observedAt:epoch()},{env:enroll,bearer:device})).status,503);
  assert.equal(sql.prepare('SELECT COUNT(*) n FROM preview_wallet_movements').get().n,0);
  assert.equal(sql.prepare('SELECT COUNT(*) n FROM yape_live_receipts').get().n,0);
+});
+
+test('pairing only in setup, rotates previous token; hash only and no payments',async()=>{
+ const {request,sql,env}=await setup(),enroll={...env,YAPE_LIVE_MODE:'setup'};
+ assert.equal((await request({action:'pair'},{env:enroll,bearer:device})).status,401);
+ assert.equal((await request({action:'pair'},{bearer:env.VORTEX_ADMIN_KEY})).status,400);
+ const p=await request({action:'pair'},{env:enroll,bearer:env.VORTEX_ADMIN_KEY});
+ assert.equal(p.status,200);assert.match(p.body.token,/^[0-9a-f]{64}$/);
+ assert.equal(sql.prepare('SELECT credential_hash FROM yape_live_receiver').get().credential_hash,await digest(p.body.token));
+ assert.equal((await request({action:'ping'},{env:enroll,bearer:device})).status,401);
+ assert.equal((await request({action:'setup-status'},{env:enroll,bearer:env.VORTEX_ADMIN_KEY})).body.receiverReady,false);
+ assert.equal((await request({action:'ping',listenerActive:true},{env:enroll,bearer:p.body.token})).status,200);
+ assert.equal((await request({action:'setup-status'},{env:enroll,bearer:env.VORTEX_ADMIN_KEY})).body.receiverReady,true);
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM preview_wallet_movements').get().n,0);
+});
+test('no fallback to shared orders database',async()=>{
+ const {request,env}=await setup();
+ assert.equal((await request(null,{env:{...env,VORTEX_WALLET_DB:null,ORDERS_DB:env.VORTEX_WALLET_DB}})).status,503);
 });

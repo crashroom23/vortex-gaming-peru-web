@@ -4,9 +4,7 @@ import {checkoutPackage} from './preview-orders.js';
 import {readSettings} from '../lib/site-settings.js';
 
 const storefrontHosts = new Set([
-  'vortexperu.store',
-  'vortex-gaming-peru-web.pages.dev',
-  'preview-gamer-aura-v2.vortex-gaming-peru-web.pages.dev'
+  'vortexperu.store'
 ]);
 const reply = (body, status = 200) => Response.json(body, {status, headers:{'Cache-Control':'no-store'}});
 const walletPurchasesEnabled = false;
@@ -58,7 +56,7 @@ async function administer(request, db, env, body) {
     if (cents === null) {
       await db.prepare('DELETE FROM preview_wallet_prices WHERE product_id = ?').bind(productId).run();
     } else {
-      const {settings} = await readSettings(db);
+      const {settings} = await readSettings(env.ORDERS_DB);
       if (!checkoutPackage(settings, productId)?.visible) return reply({message:'El paquete no está disponible.'}, 404);
       await db.prepare('INSERT INTO preview_wallet_prices (product_id, cents) VALUES (?, ?) ON CONFLICT(product_id) DO UPDATE SET cents = excluded.cents')
         .bind(productId, cents).run();
@@ -74,7 +72,7 @@ async function administer(request, db, env, body) {
       return reply({message:'La contraseña debe tener entre 6 y 128 caracteres.'}, 400);
     }
     const salt = randomHex(16);
-    const hash = await hashPassword(password, salt, env.PREVIEW_ACCOUNT_PEPPER);
+    const hash = await hashPassword(password, salt, env.VORTEX_ACCOUNT_PEPPER);
     if (action === 'resetPassword') {
       const [updated] = await db.batch([
         db.prepare('UPDATE preview_accounts SET salt = ?, password_hash = ? WHERE username = ?')
@@ -102,7 +100,7 @@ async function administer(request, db, env, body) {
   return reply(await account(db, username));
 }
 
-async function customer(request, db, url, body) {
+async function customer(request, db, url, body, env) {
   if (request.method === 'POST' && !walletPurchasesEnabled) {
     return reply({code:'WALLET_PURCHASES_DISABLED', message:'Por ahora, haz tu pedido por WhatsApp.'}, 403);
   }
@@ -144,7 +142,7 @@ async function customer(request, db, url, body) {
     if (existing) return receipt(existing);
   }
 
-  const {settings} = await readSettings(db);
+  const {settings} = await readSettings(env.ORDERS_DB);
   const product = Number.isSafeInteger(productId) && checkoutPackage(settings, productId);
   if (!product?.visible) return reply({message:'Este paquete ya no está disponible.'}, 404);
   const special = await db.prepare('SELECT cents FROM preview_wallet_prices WHERE product_id = ?').bind(productId).first();
@@ -162,8 +160,8 @@ async function customer(request, db, url, body) {
 export async function onRequest({request, env}) {
   const url = new URL(request.url);
   if (!storefrontHosts.has(url.hostname)) return reply({message:'Ruta no disponible.'}, 404);
-  const db = env.ORDERS_DB;
-  if (!db || (env.PREVIEW_ACCOUNT_PEPPER?.length ?? 0) < 32) {
+  const db = env.VORTEX_WALLET_DB;
+  if (!db || (env.VORTEX_ACCOUNT_PEPPER?.length ?? 0) < 32) {
     return reply({message:'La billetera aún no está habilitada en esta vista previa.'}, 503);
   }
   if (!['GET','POST'].includes(request.method)) return reply({message:'Método no permitido.'}, 405);
@@ -182,7 +180,7 @@ export async function onRequest({request, env}) {
     }
   }
   try {
-    return await (url.searchParams.get('admin') === '1' ? administer(request, db, env, body) : customer(request, db, url, body));
+    return await (url.searchParams.get('admin') === '1' ? administer(request, db, env, body) : customer(request, db, url, body, env));
   } catch {
     return reply({message:'La billetera no está disponible en este momento.'}, 503);
   }

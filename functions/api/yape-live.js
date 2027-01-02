@@ -1,11 +1,11 @@
 import {readSessionToken, takeAttempt} from './account.js';
 import {LIVE_HOST, nowSeconds, validRequested, validExact, validCode, validId, validEvent,
-  firstName, hmac, equalSecret, personHash, receiptHash, orderView, configured} from '../lib/yape-live.js';
+  firstName, hmac, equalSecret, receiverDigest, receiverToken, personHash, receiptHash, orderView, configured} from '../lib/yape-live.js';
 
 const reply = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const bad = (message,status=400) => reply({message},status);
 const ttl = 600;
-async function heartbeat(db,now){await db.prepare('INSERT INTO yape_live_receiver(id,last_seen) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET last_seen=excluded.last_seen').bind(now).run();}
+async function heartbeat(db,now,credentialHash){await db.prepare('UPDATE yape_live_receiver SET last_seen=? WHERE id=1 AND credential_hash=?').bind(now,credentialHash).run();}
 async function receiverReady(db,now){const row=await db.prepare('SELECT last_seen FROM yape_live_receiver WHERE id=1').first();return Boolean(row&&row.last_seen>=now-180);}
 async function expire(db, now) {
   await db.prepare("UPDATE yape_live_intents SET status='expired' WHERE status='pending' AND expires_at<=?").bind(now).run();
@@ -24,8 +24,11 @@ async function limited(db,secret,request,user,now,action) {
 }
 async function receive(request,env,db,body,now) {
   const auth = request.headers.get('Authorization') || '';
-  if (!auth.startsWith('Bearer ') || !await equalSecret(auth.slice(7),env.YAPE_LIVE_DEVICE_TOKEN)) return bad('No autorizado.',401);
-  if (body.action === 'ping') {if(body.listenerActive===true) await heartbeat(db,now);return reply({ok:true,mode:env.YAPE_LIVE_MODE});}
+  if (!auth.startsWith('Bearer ') || !validEvent(auth.slice(7))) return bad('No autorizado.',401);
+  const credentialHash=await receiverDigest(auth.slice(7));
+  const enrolled=await db.prepare('SELECT credential_hash FROM yape_live_receiver WHERE id=1').first();
+  if(!enrolled || !await equalSecret(credentialHash,enrolled.credential_hash)) return bad('No autorizado.',401);
+  if (body.action === 'ping') {if(body.listenerActive===true) await heartbeat(db,now,credentialHash);return reply({ok:true,mode:env.YAPE_LIVE_MODE});}
   if (!validEvent(body.id) || !validExact(body.cents) || !validCode(body.code) ||
       !Number.isSafeInteger(body.observedAt) || body.observedAt < now-120 || body.observedAt > now+30) {
     return bad('Aviso incompleto o fuera de plazo. Revisión manual.',422);
@@ -33,7 +36,7 @@ async function receive(request,env,db,body,now) {
   const name = firstName(body.firstName);
   if (!name) return bad('Aviso incompleto.',422);
   if (!await takeAttempt(db,'yape-live:receiver',now,200)) return bad('Límite de avisos.',429);
-  await heartbeat(db,now);
+  await heartbeat(db,now,credentialHash);
   const payer = await personHash(env.YAPE_LIVE_MATCH_SECRET,name);
   const fingerprint = await receiptHash(env.YAPE_LIVE_MATCH_SECRET,name,body.cents,body.code);
   // Never store the code, full notification, or raw payer name. Exclude unmatched receipts.
@@ -107,7 +110,7 @@ async function verify(db,username,body,secret,now,mode) {
 }
 async function administer(request,env,db,body,now) {
   const key=request.headers.get('Authorization')||'';
-  if (!key.startsWith('Bearer ') || !await equalSecret(key.slice(7),env.YAPE_LIVE_REVIEW_TOKEN)) return bad('No autorizado.',401);
+  if (!key.startsWith('Bearer ') || !await equalSecret(key.slice(7),env.VORTEX_ADMIN_KEY)) return bad('No autorizado.',401);
   if (!await takeAttempt(db,'yape-live:reviewer',now,60)) return bad('Límite de revisiones.',429);
   if (body.action==='queue') {
     const rows=await db.prepare("SELECT id,username,exact_cents,created_at,status FROM yape_live_intents WHERE status IN ('verified','review','expired') ORDER BY created_at DESC LIMIT 100").all();
@@ -124,11 +127,11 @@ async function administer(request,env,db,body,now) {
 }
 export async function onRequest({request,env}) {
   const url=new URL(request.url);
-  const setup=env.YAPE_LIVE_MODE==='setup' && env.ORDERS_DB && typeof env.YAPE_LIVE_DEVICE_TOKEN==='string' && env.YAPE_LIVE_DEVICE_TOKEN.length>=48 && env.YAPE_LIVE_DEVICE_TOKEN.length<=256;
+  const setup=env.YAPE_LIVE_MODE==='setup' && env.VORTEX_WALLET_DB && typeof env.VORTEX_ADMIN_KEY==='string' && env.VORTEX_ADMIN_KEY.length>=32 && env.VORTEX_ADMIN_KEY.length<=256;
   if(url.hostname!==LIVE_HOST || (!setup && !configured(env))) return bad('Recarga Yape no habilitada.',503);
   // Enrollment checks the merchant receiver without enabling deposits or exposing payment details.
   if(setup && request.method!=='POST') return bad('Recarga Yape no habilitada.',503);
-  const db=env.ORDERS_DB, now=nowSeconds();
+  const db=env.VORTEX_WALLET_DB, now=nowSeconds();
   if(!['GET','POST'].includes(request.method)) return bad('Método no permitido.',405);
   try {
     let body={};
@@ -139,6 +142,16 @@ export async function onRequest({request,env}) {
       if(raw.length>2048) return bad('Solicitud extensa.',413);
       try{body=JSON.parse(raw);}catch{return bad('Solicitud inválida.');}
       if(!body||typeof body!=='object'||Array.isArray(body)) return bad('Solicitud inválida.');
+      if(setup && ['pair','setup-status'].includes(body.action)) {
+        if(request.headers.get('Origin')!==url.origin) return bad('Origen no permitido.',403);
+        const admin=request.headers.get('Authorization')||'';
+        if(!admin.startsWith('Bearer ') || !await equalSecret(admin.slice(7),env.VORTEX_ADMIN_KEY)) return bad('No autorizado.',401);
+        if(body.action==='setup-status') return reply({receiverReady:await receiverReady(db,now),mode:'setup'});
+        if(!await takeAttempt(db,'yape-live:pair',now,3)) return bad('Espera antes de vincular de nuevo.',429);
+        const token=receiverToken(), hash=await receiverDigest(token);
+        await db.prepare('INSERT INTO yape_live_receiver(id,last_seen,credential_hash) VALUES(1,0,?) ON CONFLICT(id) DO UPDATE SET last_seen=0,credential_hash=excluded.credential_hash').bind(hash).run();
+        return reply({token,mode:'setup',message:'Token generado; guárdalo solo en el receptor. El anterior quedó invalidado.'});
+      }
       if(setup && body.action!=='ping') return bad('Recarga Yape no habilitada.',503);
       if(body.action==='receive'||body.action==='ping') return await receive(request,env,db,body,now);
       if(request.headers.get('Origin')!==url.origin) return bad('Origen no permitido.',403);

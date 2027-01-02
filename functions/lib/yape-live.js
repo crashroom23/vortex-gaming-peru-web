@@ -25,15 +25,18 @@ export async function equalSecret(candidate, expected) {
   for (let i=0;i<a.length;i++) diff |= a[i]^b[i];
   return diff === 0;
 }
+export const receiverDigest = async token => hex(await crypto.subtle.digest('SHA-256',encoder.encode(token)));
+export const receiverToken = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 export const personHash = (secret,name) => hmac(secret,'person:'+name);
 export const receiptHash = (secret,name,cents,code) => hmac(secret,JSON.stringify(['receipt',name,cents,code]));
 export function orderView(row) {
   return {id:row.id, requestedCents:row.requested_cents, exactCents:row.exact_cents,
     status:row.status, expiresAt:row.expires_at, createdAt:row.created_at};
 }
-export const configured = env => ['review','auto'].includes(env.YAPE_LIVE_MODE) && env.ORDERS_DB &&
-  [env.YAPE_LIVE_DEVICE_TOKEN,env.YAPE_LIVE_MATCH_SECRET,env.YAPE_LIVE_REVIEW_TOKEN].every(x=>typeof x==='string' && x.length>=48 && x.length<=256) &&
-  new Set([env.YAPE_LIVE_DEVICE_TOKEN,env.YAPE_LIVE_MATCH_SECRET,env.YAPE_LIVE_REVIEW_TOKEN]).size===3 &&
+export const configured = env => ['review','auto'].includes(env.YAPE_LIVE_MODE) && env.VORTEX_WALLET_DB &&
+  typeof env.YAPE_LIVE_MATCH_SECRET==='string' && env.YAPE_LIVE_MATCH_SECRET.length>=48 && env.YAPE_LIVE_MATCH_SECRET.length<=256 &&
+  typeof env.VORTEX_ADMIN_KEY==='string' && env.VORTEX_ADMIN_KEY.length>=32 && env.VORTEX_ADMIN_KEY.length<=256 &&
+  env.VORTEX_ADMIN_KEY!==env.YAPE_LIVE_MATCH_SECRET &&
   /^9[0-9]{8}$/.test(env.YAPE_LIVE_RECIPIENT_PHONE||'') &&
   typeof env.YAPE_LIVE_RECIPIENT_NAME==='string' && env.YAPE_LIVE_RECIPIENT_NAME.trim().length>=3 &&
   env.YAPE_LIVE_RECIPIENT_NAME.length<=100;
