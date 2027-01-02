@@ -5,6 +5,7 @@ import {LIVE_HOST, nowSeconds, validRequested, validExact, validCode, validId, v
 const reply = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const bad = (message,status=400) => reply({message},status);
 const ttl = 600;
+const maxExtraCents = 10;
 async function heartbeat(db,now,credentialHash){await db.prepare('UPDATE yape_live_receiver SET last_seen=? WHERE id=1 AND credential_hash=?').bind(now,credentialHash).run();}
 async function receiverReady(db,now){const row=await db.prepare('SELECT last_seen FROM yape_live_receiver WHERE id=1').first();return Boolean(row&&row.last_seen>=now-180);}
 async function expire(db, now) {
@@ -57,9 +58,9 @@ async function start(db,username,body,secret,now) {
   if(!await receiverReady(db,now)) return bad('Receptor no disponible. No envíes dinero; usa la recarga por WhatsApp.',503);
   const payer = await personHash(secret,name);
   // Unique odd-cent amount reserved 24 hours; credit exactly what is sent, not a fee.
-  const startOffset = crypto.getRandomValues(new Uint32Array(1))[0]%99;
-  for(let i=0;i<99;i++) {
-    const exact=body.cents+1+(startOffset+i)%99;
+  const startOffset = crypto.getRandomValues(new Uint32Array(1))[0]%maxExtraCents;
+  for(let i=0;i<maxExtraCents;i++) {
+    const exact=body.cents+1+(startOffset+i)%maxExtraCents;
     const order = await db.prepare(`
       INSERT INTO yape_live_intents(id,username,requested_cents,exact_cents,payer_hash,created_at,expires_at)
       SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS (

@@ -45,7 +45,7 @@ test('production host and explicit configuration required',async()=>{
 });
 test('single credit, no duplicate, no second account claim',async()=>{
  const {request,sql}=await setup();
- const order=await deposit(request);assert.ok(order);assert.ok(order.exactCents>1000&&order.exactCents<=1099);
+ const order=await deposit(request);assert.ok(order);assert.ok(order.exactCents>1000&&order.exactCents<=1010);
  const second=await deposit(request);assert.equal(second.id,order.id);
  assert.equal((await request(event(order),{bearer:device})).body.registered,true);
  assert.equal((await request(event(order),{bearer:device})).body.registered,false);
@@ -186,4 +186,14 @@ test('pairing only in setup, rotates previous token; hash only and no payments',
 test('no fallback to shared orders database',async()=>{
  const {request,env}=await setup();
  assert.equal((await request(null,{env:{...env,VORTEX_WALLET_DB:null,ORDERS_DB:env.VORTEX_WALLET_DB}})).status,503);
+});
+
+test('ten reserved amounts are exhausted without charging above ten cents',async()=>{
+ const {request,sql}=await setup();
+ for(let i=1;i<=10;i++){
+  sql.prepare("INSERT INTO yape_live_intents(id,username,requested_cents,exact_cents,payer_hash,created_at,expires_at,status) VALUES(?,?,?,?,?,?,?,'expired')").run(crypto.randomUUID(),'carlos',1000,1000+i,'f'.repeat(64),epoch()-1000,epoch()-400);
+ }
+ const result=await request({action:'start',cents:1000,firstName:'Carlos'});
+ assert.equal(result.status,409);
+ assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM yape_live_intents WHERE status='pending'").get().n,0);
 });

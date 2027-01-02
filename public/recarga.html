@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#100e1a">
+<title>Recarga Free Fire | Vortex Perú</title>
+<link rel="stylesheet" href="/recarga.css?v=1">
+<script type="module" src="/recarga.js?v=1"></script>
+</head>
+<body>
+<header class="header"><div class="shell header-inner"><a class="brand" href="/"><img src="/images/vortex-mascot.webp" alt="" width="44" height="40"><span>vortex<span class="accent">.store</span></span></a><a class="home-link" href="/">Volver a la tienda <span aria-hidden="true">↗</span></a></div></header>
+<main class="shell">
+<div class="notice" role="note"><span class="status-dot"></span><div><strong>Vista previa de compras sin registro</strong><span>Simulación: no envíes dinero. No se ejecutan recargas reales.</span></div></div>
+<section class="intro"><div><div class="eyebrow">RECARGAS · PERÚ</div><h1>Diamantes <span>Free Fire</span></h1><p>Ingresa tu UID, elige tus diamantes y confirma tu pedido en tres pasos.</p></div><img src="/images/pack-6.png" alt="" width="154" height="110"></section>
+<div class="layout">
+<div class="steps">
+<section class="panel"><div class="step-heading"><span class="step-number" id="step-one">1</span><div><h2>Tu cuenta de Free Fire</h2><p>Sin crear una cuenta en Vortex</p></div></div>
+<form id="uid-form"><label for="uid">ID del jugador</label><div class="input-row"><input id="uid" inputmode="numeric" autocomplete="off" pattern="[0-9]{8,12}" maxlength="12" minlength="8" required placeholder="Ej. 123456789"><button type="submit" class="primary" id="verify">Verificar ID</button></div><div id="turnstile" hidden></div></form>
+<div class="uid-help"><details><summary>¿Dónde encuentro mi ID?</summary><p>Abre Free Fire, toca tu perfil y copia los números de tu UID.</p></details><button class="link-button" id="demo-player" type="button">Usar jugador de prueba</button></div>
+<p role="status" aria-live="polite" id="player-result" class="feedback" hidden></p>
+</section>
+<section class="panel" id="packages"><div class="step-heading"><span class="step-number" id="step-two">2</span><div><h2>Elige tus diamantes</h2><p id="catalog-status">Verifica tu ID para seleccionar un paquete.</p></div></div>
+<div class="package-grid" id="package-grid" role="group" aria-label="Paquetes de diamantes"></div><button class="primary full mobile-continue" id="continue-mobile" type="button" disabled>Continuar a Yape</button>
+</section>
+<section class="panel" id="payment"><div class="step-heading"><span class="step-number" id="step-three">3</span><div><h2>Pago con Yape</h2><p>Plantilla de comprobación de pago</p></div><span class="yape">yape</span></div>
+<p class="muted" id="payment-lock">Selecciona un paquete para continuar.</p>
+<div id="payment-content" hidden>
+<div class="amount-box"><span>Importe exacto de prueba</span><strong id="pay-total">—</strong><div><span id="pay-base"></span> <span id="pay-extra"></span></div></div>
+<div class="test-qr"><div class="demo-ticket" aria-hidden="true">✦</div><div><strong>Yape de demostración</strong><p>No hay destinatario ni QR de pago real. No envíes fondos.</p></div></div>
+<form id="receipt-form"><label for="payer">Primer nombre de prueba</label><input id="payer" autocomplete="off" maxlength="40" required placeholder="Ej. Carlos"><label for="receipt">Código del comprobante de prueba (3 dígitos)</label><input id="receipt" inputmode="numeric" autocomplete="off" maxlength="3" pattern="[0-9]{3}" required placeholder="123"><p class="muted">Para simular, usa el nombre Carlos y el código 123. Nunca una contraseña, PIN ni código de acceso.</p><button class="primary full" id="confirm-demo" type="submit">Simular validación</button></form>
+<p id="receipt-result" class="feedback" role="status" aria-live="polite" hidden></p>
+</div></section>
+</div>
+<aside class="summary panel" aria-labelledby="summary-heading"><h2 id="summary-heading">Resumen del pedido</h2>
+<div class="summary-line"><span>Jugador</span><strong id="summary-player">Por verificar</strong></div>
+<div class="summary-line"><span>Paquete</span><strong id="summary-package">Sin selección</strong></div>
+<div class="summary-line"><span>Subtotal</span><strong id="summary-base">S/ 0.00</strong></div>
+<div class="summary-line"><span>Diferencia</span><strong id="summary-extra">—</strong></div>
+<div class="total"><span>Total</span><strong id="summary-total">S/ 0.00</strong></div>
+<button class="primary full" id="continue" disabled type="button">Continuar a Yape</button><button class="link-button full" id="reset" type="button">Reiniciar prueba</button>
+<div class="safe-note"><span aria-hidden="true">✓</span><div><strong>Sin contraseña del juego</strong><p>Solo necesitas el ID de jugador. En esta prueba no se procesa dinero.</p></div></div></aside>
+</div>
+</main>
+<footer class="shell">Vortex Perú · Vista previa de la nueva experiencia de compra</footer>
+</body>
+</html>
