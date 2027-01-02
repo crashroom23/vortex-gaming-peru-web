@@ -18,7 +18,7 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);LinearLayout body=new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);int p=(int)(24*getResources().getDisplayMetrics().density);
         body.setPadding(p,p,p,p);body.setBackgroundColor(Color.rgb(23,15,38));scroll.addView(body);
-        TextView title=new TextView(this);title.setText("VORTEX PERÚ\nReceptor Yape · Piloto");title.setTextSize(25);title.setTextColor(Color.WHITE);body.addView(title);
+        TextView title=new TextView(this);title.setText("VORTEX PERÚ\nReceptor Yape · Piloto 2");title.setTextSize(25);title.setTextColor(Color.WHITE);body.addView(title);
         TextView intro=new TextView(this);intro.setText("Solo en el teléfono del comercio. Lee exclusivamente avisos de pagos entrantes de Yape que incluyan el código del comprobante. No recopila otras notificaciones, SMS, claves ni OTP. Los avisos no reconocidos se revisan a mano. No cobra ni acredita saldo real.");intro.setTextColor(Color.LTGRAY);body.addView(intro);
         token=new EditText(this);token.setHint("Token del receptor de pruebas");token.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);token.setSingleLine();body.addView(token);
         button(body,"Guardar token",()->{String value=token.getText().toString().trim();if(value.length()<48||value.length()>256){message("Token de receptor inválido.");return;}
