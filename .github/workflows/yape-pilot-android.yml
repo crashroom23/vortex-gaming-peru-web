@@ -23,6 +23,8 @@ jobs:
         with:
           gradle-version: '8.9'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
       - name: Test receipt parser
         run: sh tests/receipt-parser-check.sh
       - name: Build Android debug APK
