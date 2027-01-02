@@ -5,6 +5,7 @@ import {LIVE_HOST, nowSeconds, validRequested, validExact, validCode, validId, v
 const reply = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const bad = (message,status=400) => reply({message},status);
 const ttl = 600;
+const acceptingNewDeposits = env => env.VORTEX_STOREFRONT_MODE === 'legacy';
 const maxExtraCents = 10;
 async function heartbeat(db,now,credentialHash){await db.prepare('UPDATE yape_live_receiver SET last_seen=? WHERE id=1 AND credential_hash=?').bind(now,credentialHash).run();}
 async function receiverReady(db,now){const row=await db.prepare('SELECT last_seen FROM yape_live_receiver WHERE id=1').first();return Boolean(row&&row.last_seen>=now-180);}
@@ -164,11 +165,12 @@ export async function onRequest({request,env}) {
     if(request.method==='GET') {
       const result=await db.prepare('SELECT * FROM yape_live_intents WHERE username=? ORDER BY created_at DESC LIMIT 10').bind(user.username).all();
       const balance=await db.prepare('SELECT balance_cents FROM preview_accounts WHERE username=?').bind(user.username).first();
-      return reply({enabled:true,receiverReady:await receiverReady(db,now),mode:env.YAPE_LIVE_MODE,recipientName:env.YAPE_LIVE_RECIPIENT_NAME,recipientPhone:env.YAPE_LIVE_RECIPIENT_PHONE,balanceCents:balance?.balance_cents??0,orders:result.results.map(orderView)});
+      return reply({enabled:true,acceptingNew:acceptingNewDeposits(env),receiverReady:await receiverReady(db,now),mode:env.YAPE_LIVE_MODE,recipientName:acceptingNewDeposits(env)?env.YAPE_LIVE_RECIPIENT_NAME:null,recipientPhone:acceptingNewDeposits(env)?env.YAPE_LIVE_RECIPIENT_PHONE:null,balanceCents:balance?.balance_cents??0,orders:result.results.map(orderView)});
     }
     if(!['start','verify'].includes(body.action)) return bad('Acción inválida.');
+    if(body.action==='start' && !acceptingNewDeposits(env)) return bad('Nuevos abonos suspendidos. Si ya pagaste, conserva tu comprobante y consulta el pedido existente.',403);
     if(!await limited(db,env.YAPE_LIVE_MATCH_SECRET,request,user.username,now,body.action)) return bad('Demasiados intentos. Revisión manual o espera 15 minutos.',429);
-    return body.action==='start'?await start(db,user.username,body,env.YAPE_LIVE_MATCH_SECRET,now):await verify(db,user.username,body,env.YAPE_LIVE_MATCH_SECRET,now,env.YAPE_LIVE_MODE);
+    return body.action==='start'?await start(db,user.username,body,env.YAPE_LIVE_MATCH_SECRET,now):await verify(db,user.username,body,env.YAPE_LIVE_MATCH_SECRET,now,acceptingNewDeposits(env)?env.YAPE_LIVE_MODE:'review');
   } catch {
     return bad('No se pudo procesar. No repitas el pago; solicita revisión manual.',503);
   }

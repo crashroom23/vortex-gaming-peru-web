@@ -32,7 +32,8 @@ export async function onRequest({request,env}) {
     if (request.method === 'GET') {
       const data = await readSettings(db);
       if (!isAdmin) {
-        data.settings = {...data.settings, payment:{whatsapp:data.settings.payment?.whatsapp || '', qr:data.settings.payment?.qr || '', yapeNumber:data.settings.payment?.yapeNumber || ''}};
+        const legacy = env.VORTEX_STOREFRONT_MODE === 'legacy';
+        data.settings = {...data.settings, payment:legacy ? {whatsapp:data.settings.payment?.whatsapp || '', qr:data.settings.payment?.qr || '', yapeNumber:data.settings.payment?.yapeNumber || ''} : {whatsapp:'',qr:'',yapeNumber:''}};
       }
       return reply(data);
     }

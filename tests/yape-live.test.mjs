@@ -24,7 +24,7 @@ async function setup(){
    async run(){return sql.prepare(query).run(...args);},
    async all(){return {results:sql.prepare(query).all(...args)};}
  };}};}};
- const env={YAPE_LIVE_MODE:'auto',VORTEX_WALLET_DB:db,YAPE_LIVE_MATCH_SECRET:secret,VORTEX_ADMIN_KEY:'f'.repeat(64),YAPE_LIVE_RECIPIENT_PHONE:'900000000',YAPE_LIVE_RECIPIENT_NAME:'Titular de prueba'};
+ const env={VORTEX_STOREFRONT_MODE:'legacy',YAPE_LIVE_MODE:'auto',VORTEX_WALLET_DB:db,YAPE_LIVE_MATCH_SECRET:secret,VORTEX_ADMIN_KEY:'f'.repeat(64),YAPE_LIVE_RECIPIENT_PHONE:'900000000',YAPE_LIVE_RECIPIENT_NAME:'Titular de prueba'};
  async function request(body,opts={}){
  const url=opts.url||host, headers={'Content-Type':'application/json','Origin':url,'Cookie':'__Host-vortex-session='+(opts.cookie??auth),'CF-Connecting-IP':'192.0.2.1'};
  if(opts.bearer)headers.Authorization='Bearer '+opts.bearer;
@@ -196,4 +196,16 @@ test('ten reserved amounts are exhausted without charging above ten cents',async
  const result=await request({action:'start',cents:1000,firstName:'Carlos'});
  assert.equal(result.status,409);
  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM yape_live_intents WHERE status='pending'").get().n,0);
+});
+
+test('new storefront defaults to paused deposits with no recipient disclosure',async()=>{
+ const {request,env}=await setup(); const paused={...env,VORTEX_STOREFRONT_MODE:undefined};
+ const status=await request(null,{env:paused}); assert.equal(status.body.acceptingNew,false); assert.equal(status.body.recipientPhone,null);
+ assert.equal((await request({action:'start',cents:1000,firstName:'Carlos'},{env:paused})).status,403);
+});
+test('an existing wallet receipt requires review while new deposits are paused',async()=>{
+ const {request,env}=await setup(); const order=await deposit(request); const paused={...env,VORTEX_STOREFRONT_MODE:undefined};
+ assert.equal((await request(event(order),{bearer:device,env:paused})).body.registered,true);
+ assert.equal((await request({action:'verify',id:order.id,firstName:'Carlos',code:'042'},{env:paused})).body.order.status,'verified');
+ assert.equal((await request(null,{env:paused})).body.balanceCents,0);
 });

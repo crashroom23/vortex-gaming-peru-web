@@ -24,7 +24,7 @@ function render(){
   const canContinue=Boolean(player&&selected&&!checking&&!quote);
   $('continue').disabled=$('continue-mobile').disabled=!canContinue;
   for(const [id,active] of [['step-one',player],['step-two',selected],['step-three',finished]])$(id).classList.toggle('complete',Boolean(active));
-  $('payment-lock').textContent=selected?'Continúa a Yape para generar la plantilla de prueba.':'Selecciona un paquete para continuar.';
+  $('payment-lock').textContent=selected?'Pulsa Simular pago para ver la plantilla de prueba.':'Selecciona un paquete para continuar.';
 }
 function setPlayer(value){player=value;clearSelection();say('player-result',(value.demo?'Jugador de prueba: ':'Jugador verificado: ')+value.nickname+' · UID '+value.uid,'ok');}
 $('uid').addEventListener('input',()=>{generation++;player=null;clearSelection();$('player-result').hidden=true;});

@@ -16,9 +16,10 @@
     $('balance').textContent=money(data.balanceCents);
     order=data.orders.find(o=>o.status==='pending');
     const waiting=data.orders.some(o=>o.status==='verified');
-    $('create').hidden=Boolean(order)||waiting||!data.receiverReady;$('check').hidden=!order;
-    $('recipient').hidden=!order||!data.receiverReady;
+    $('create').hidden=data.acceptingNew!==true||Boolean(order)||waiting||!data.receiverReady;$('check').hidden=!order;
+    $('recipient').hidden=data.acceptingNew!==true||!order||!data.receiverReady;
     $('offline').hidden=data.receiverReady;
+    $('paused').hidden=data.acceptingNew===true;
     $('recipient-name').textContent=data.recipientName;
     $('recipient-phone').textContent=data.recipientPhone;
     if(order){

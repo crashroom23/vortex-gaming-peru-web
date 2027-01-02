@@ -228,6 +228,8 @@ export async function onRequest({request, env}) {
       } catch { return reply({message:'Solicitud inválida.'},400); }
     } else if (request.method !== 'GET') return reply({message:'Método no disponible.'},405);
 
+    if (!isAdmin && env.VORTEX_STOREFRONT_MODE !== 'legacy' && ['order','report-payment'].includes(body?.action))
+      return reply({message:'Nuevos pedidos y reportes de pago suspendidos.'},403);
     await db.batch([
       db.prepare(`CREATE TABLE IF NOT EXISTS roulette_entries (
         code TEXT PRIMARY KEY, order_token TEXT UNIQUE, uid TEXT, product_id INTEGER, cents INTEGER,
