@@ -891,6 +891,13 @@
     accountDashboard.hidden = !username;
     $('#account-modal').classList.toggle('has-account', Boolean(username));
     accountUsername = username;
+    const yapeLiveLink = $('#yape-live-link');
+    yapeLiveLink.hidden = true;
+    if (username && location.hostname === 'vortexperu.store') {
+      fetch('/api/yape-live',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
+        if (accountVersion === version && data?.enabled === true) yapeLiveLink.hidden=false;
+      }).catch(()=>{});
+    }
     accountMessage.textContent = '';
     accountOrders.replaceChildren();
     accountMore.hidden = true;

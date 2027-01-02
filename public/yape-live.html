@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Recarga Yape · Vortex Perú</title>
+<link rel="stylesheet" href="/yape-live.css"><script src="/yape-live.js" defer></script>
+</head>
+<body><main>
+  <a class="back" href="/">← Vortex Perú</a>
+  <header><div class="brand">VORTEX <span>PERÚ</span></div><div class="pill">YAPE</div></header>
+  <h1>Recarga tu saldo</h1>
+  <p class="notice">Envía dinero únicamente cuando se muestre una solicitud activa y el destinatario coincida con tu comprobante. No repitas un pago pendiente.</p>
+  <section class="balance"><span>Saldo disponible</span><strong id="balance">—</strong></section>
+  <p id="status" role="status" aria-live="polite">Consultando disponibilidad…</p>
+  <section id="create" hidden>
+    <h2>1. Solicita una recarga</h2>
+    <form id="create-form">
+      <label for="name">Primer nombre del titular que paga</label>
+      <input id="name" required maxlength="40" autocomplete="off" placeholder="Ej. Carlos">
+      <label for="amount">Monto deseado (S/ 10 a S/ 19)</label>
+      <input id="amount" required type="number" min="10" max="19" step=".01" inputmode="decimal" value="10">
+      <button>Generar importe</button>
+    </form>
+  </section>
+  <section id="check" hidden>
+    <h2>2. Verifica tu pago</h2>
+    <div class="amount"><span>Importe exacto asignado</span><strong id="exact">—</strong></div>
+    <p>Se asignan céntimos adicionales para distinguir pagos; se acredita el importe exacto. Si ya pagaste, no vuelvas a pagar; conserva tu comprobante.</p>
+    <p id="expiry"></p>
+    <div class="amount" id="recipient" hidden><span>Destinatario Yape</span><strong id="recipient-name"></strong><strong id="recipient-phone"></strong><small>Verifica el titular en Yape antes de enviar.</small></div>
+    <p id="offline" hidden>Receptor no disponible. No envíes dinero ahora.</p>
+    <form id="verify-form">
+      <label for="verify-name">Primer nombre del titular</label>
+      <input id="verify-name" required maxlength="40" autocomplete="off" placeholder="Ej. Carlos">
+      <label for="verify-code">Código de seguridad del comprobante (3 dígitos)</label>
+      <input id="verify-code" required maxlength="3" inputmode="numeric" pattern="[0-9]{3}" autocomplete="off" placeholder="000">
+      <small>No es una clave de acceso ni un código de aprobación de 6 dígitos. Hasta 3 intentos.</small>
+      <button>Verificar abono</button>
+    </form>
+  </section>
+  <section id="history-section" hidden><h2>Historial de depósitos</h2><div id="history">—</div></section>
+  <button class="secondary" id="refresh" type="button">Actualizar estado</button>
+</main></body></html>

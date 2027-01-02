@@ -1,7 +1,5 @@
 const storefrontHosts = new Set([
-  'vortexperu.store',
-  'vortex-gaming-peru-web.pages.dev',
-  'preview-gamer-aura-v2.vortex-gaming-peru-web.pages.dev'
+  'vortexperu.store'
 ]);
 const cookieName = '__Host-vortex-session';
 const sessionSeconds = 7 * 24 * 60 * 60;
@@ -65,8 +63,8 @@ export async function onRequest({request, env}) {
     return reply({message: 'Origen no permitido.'}, 403);
   }
 
-  const db = env.ORDERS_DB;
-  const pepper = env.PREVIEW_ACCOUNT_PEPPER;
+  const db = env.VORTEX_WALLET_DB;
+  const pepper = env.VORTEX_ACCOUNT_PEPPER;
   if (!db || typeof pepper !== 'string' || pepper.length < 32) {
     return reply({message: 'El acceso a cuentas aún no está habilitado en esta vista previa.'}, 503);
   }
