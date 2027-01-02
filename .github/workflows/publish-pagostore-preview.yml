@@ -1,0 +1,61 @@
+name: Publish the isolated PagoStore preview
+on:
+  push:
+    branches:
+      - feature/pagostore-promos-rd
+    paths:
+      - '.github/workflows/publish-pagostore-preview.yml'
+permissions:
+  contents: read
+concurrency:
+  group: vortex-pagostore-staging
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install pinned project dependencies
+        working-directory: workers/pagostore-promos
+        run: npm install --no-audit --no-fund
+      - name: Confirm this targets preview only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          import json, os, re, time, urllib.request
+          token=os.environ.get("CLOUDFLARE_API_TOKEN","")
+          account=os.environ.get("CLOUDFLARE_ACCOUNT_ID","")
+          if not token or not re.fullmatch(r"[0-9a-fA-F]{32}",account):
+              raise SystemExit("Missing Cloudflare credentials")
+          req=urllib.request.Request(f"https://api.cloudflare.com/client/v4/accounts/{account}/pages/projects/vortex-gaming-peru-web",headers={"Authorization":"Bearer "+token})
+          with urllib.request.urlopen(req,timeout=20) as r:
+              p=json.load(r)["result"]
+          source=p.get("source") or {}
+          cfg=source.get("config") or {}
+          if source.get("type")!="github" or str(cfg.get("owner","")).lower()!="crashroom23" or str(cfg.get("repo_name","")).lower()!="vortex-gaming-peru-web" or p.get("production_branch")!="main":
+              raise SystemExit("Unexpected project or production branch")
+          if "vortexperu.store" not in (p.get("domains") or []):
+              raise SystemExit("Unexpected Pages domains")
+          preview=p["deployment_configs"]["preview"]
+          env=preview.get("env_vars") or {}
+          if (preview.get("services") or {}).get("PAGOSTORE_PROMOS_SERVICE",{}).get("service")!="vortex-pagostore-promos" or env.get("PAGOSTORE_PROMOS_ENABLED",{}).get("value")!="true" or int(env.get("PAGOSTORE_PROMOS_PILOT_UNTIL",{}).get("value","0"))<=int(time.time()*1000):
+              raise SystemExit("Pilot not active; no deployment made")
+          if not os.path.isfile("public/verificador.html") or not os.path.isfile("functions/api/freefire/paypal-promos.js"):
+              raise SystemExit("Preview source missing")
+          print("Verified isolated preview target")
+          PY
+      - name: Deploy feature branch preview, never main
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          workers/pagostore-promos/node_modules/.bin/wrangler pages deploy public --project-name vortex-gaming-peru-web --branch feature/pagostore-promos-rd

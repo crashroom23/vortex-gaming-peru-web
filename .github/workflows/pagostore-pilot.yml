@@ -1,0 +1,106 @@
+name: Enable time-limited PagoStore preview pilot
+# Bounded preview diagnostic: verify form and account after one normal submit.
+on:
+  push:
+    branches:
+      - feature/pagostore-promos-rd
+    paths:
+      - '.github/workflows/pagostore-pilot.yml'
+permissions:
+  contents: read
+concurrency:
+  group: vortex-pagostore-staging
+  cancel-in-progress: false
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify disabled repository defaults and run tests
+        run: |
+          node --input-type=module -e '
+          import fs from "node:fs";
+          const c=JSON.parse(fs.readFileSync("workers/pagostore-promos/wrangler.jsonc","utf8"));
+          if(c.name !== "vortex-pagostore-promos" || c.workers_dev !== false || c.preview_urls !== false || c.vars?.PAGOSTORE_AUTOMATION_ENABLED !== "0" || c.route || c.routes || c.env) throw Error("Unexpected worker configuration");
+          '
+          node --test workers/pagostore-promos/*.test.mjs tests/paypal-promos-api.test.mjs
+      - name: Install and build
+        working-directory: workers/pagostore-promos
+        run: |
+          npm install --no-audit --no-fund
+          npx --no-install wrangler deploy --dry-run
+      - name: Set fifteen-minute pilot on verified Pages preview
+        id: window
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          import json, os, re, time, urllib.request, urllib.error
+          token=os.environ.get("CLOUDFLARE_API_TOKEN","")
+          account=os.environ.get("CLOUDFLARE_ACCOUNT_ID","")
+          if not token or not re.fullmatch(r"[0-9a-fA-F]{32}",account):
+              raise SystemExit("Missing or invalid Cloudflare deployment secrets")
+          base=f"https://api.cloudflare.com/client/v4/accounts/{account}"
+          def api(path,method="GET",payload=None):
+              body=None if payload is None else json.dumps(payload).encode()
+              req=urllib.request.Request(base+path,data=body,method=method,headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
+              try:
+                  with urllib.request.urlopen(req,timeout=30) as r:
+                      data=json.load(r)
+              except urllib.error.HTTPError as e:
+                  raise SystemExit(f"Cloudflare API request failed: HTTP {e.code}")
+              if data.get("success") is not True:
+                  raise SystemExit("Cloudflare API request failed")
+              return data["result"]
+          path="/pages/projects/vortex-gaming-peru-web"
+          p=api(path)
+          src=p.get("source") or {}
+          cfg=src.get("config") or {}
+          if src.get("type")!="github" or str(cfg.get("owner","")).lower()!="crashroom23" or str(cfg.get("repo_name","")).lower()!="vortex-gaming-peru-web" or p.get("production_branch")!="main" or not (set(p.get("domains") or []) & {"vortexperu.store","www.vortexperu.store"}):
+              raise SystemExit("Unexpected Pages project")
+          prod=p["deployment_configs"]["production"]
+          preview=p["deployment_configs"]["preview"]
+          if (preview.get("services") or {}).get("PAGOSTORE_PROMOS_SERVICE",{}).get("service")!="vortex-pagostore-promos":
+              raise SystemExit("Missing isolated Worker binding")
+          if (prod.get("services") or {}).get("PAGOSTORE_PROMOS_SERVICE") or (prod.get("env_vars") or {}).get("PAGOSTORE_PROMOS_ENABLED",{}).get("value")=="true":
+              raise SystemExit("Production has unexpected promo bindings; no change made")
+          keys=preview.get("env_vars") or {}
+          if not all(k in keys for k in ("RA_TURNSTILE_SITE_KEY","RA_TURNSTILE_SECRET")) and not all(k in keys for k in ("PAGOSTORE_TURNSTILE_SITE_KEY","PAGOSTORE_TURNSTILE_SECRET")):
+              raise SystemExit("Preview Turnstile configuration missing")
+          workers=api("/workers/scripts")
+          if not any(w.get("id")=="vortex-pagostore-promos" for w in workers):
+              raise SystemExit("Isolated Worker not found")
+          expires=str(int(time.time()*1000)+15*60*1000)
+          change={"PAGOSTORE_PROMOS_ENABLED":{"type":"plain_text","value":"true"},"PAGOSTORE_PROMOS_PILOT_UNTIL":{"type":"plain_text","value":expires}}
+          api(path,"PATCH",{"deployment_configs":{"preview":{"env_vars":change}}})
+          updated=api(path)["deployment_configs"]
+          if updated["production"]!=prod:
+              raise SystemExit("Production config changed unexpectedly")
+          after=updated["preview"]
+          for key in set(preview)|set(after):
+              if key!="env_vars" and preview.get(key)!=after.get(key):
+                  raise SystemExit("Other preview settings changed unexpectedly")
+          actual=after.get("env_vars") or {}
+          if any(actual.get(k,{}).get("value")!=v["value"] for k,v in change.items()) or any(actual.get(k)!=v for k,v in keys.items() if k not in change):
+              raise SystemExit("Preview variables were not preserved")
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write("expires="+expires+"\n")
+          print("Pilot window configured in Preview; production unchanged.")
+          PY
+      - name: Enable the private Worker for the bounded pilot
+        working-directory: workers/pagostore-promos
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+          PILOT_EXPIRES: ${{ steps.window.outputs.expires }}
+        run: |
+          [[ "$PILOT_EXPIRES" =~ ^[0-9]{13}$ ]]
+          npx --no-install wrangler deploy --var PAGOSTORE_AUTOMATION_ENABLED:1 PAGOSTORE_PROMOS_PILOT_UNTIL:"$PILOT_EXPIRES"

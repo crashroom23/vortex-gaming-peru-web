@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0719">
+  <title>Descuentos PayPal | Vortex Perú</title>
+  <link rel="stylesheet" href="/vortex.css?v=ruleta-recuadro">
+  <link rel="stylesheet" href="/promos.css?v=1">
+  <script src="/promos.js?v=1" defer></script>
+</head>
+<body class="promos-page">
+  <header class="promos-header shell">
+    <a class="brand" href="/" aria-label="Inicio Vortex Perú">
+      <img class="brand-mascot" src="/images/vortex-mascot.webp" width="57" height="49" alt="">
+      <strong class="brand-name">vortex<span>.store</span></strong>
+    </a>
+    <a href="/" class="btn btn-ghost promos-back">Volver a la tienda</a>
+  </header>
+  <main class="promos-main shell">
+    <section class="promos-card">
+      <div class="promos-kicker">FREE FIRE · PAYPAL · REPÚBLICA DOMINICANA</div>
+      <h1>¿Tu ID tiene descuentos del <span>50 %?</span></h1>
+      <p>Consulta las ofertas a mitad de precio de PagoStore. No mostramos los bonos habituales del 10 %.</p>
+      <form id="promos-form">
+        <label class="promos-label" for="promos-uid">ID de Free Fire</label>
+        <input class="promos-input" id="promos-uid" type="text" inputmode="numeric" pattern="[0-9]{8,12}" minlength="8" maxlength="12" placeholder="Ingresa tu ID" autocomplete="off" required>
+        <label class="promos-consent">
+          <input id="promos-consent" type="checkbox" required>
+          <span>Autorizo enviar este ID a PagoStore para consultar sus promociones. No se hará ninguna compra ni recarga.</span>
+        </label>
+        <div id="promos-challenge" hidden></div>
+        <button class="btn btn-accent btn-wide" id="promos-submit" type="submit" disabled>VERIFICAR DESCUENTOS</button>
+      </form>
+      <section id="promos-status" class="promos-status" role="status" aria-live="polite">Cargando disponibilidad del verificador…</section>
+      <div id="promos-results" class="promos-results" aria-label="Promociones encontradas"></div>
+      <p class="promos-note">Los precios se muestran en pesos dominicanos (DOP), según PagoStore. Las promociones pueden variar y están sujetas a las condiciones del proveedor.</p>
+    </section>
+  </main>
+</body>
+</html>

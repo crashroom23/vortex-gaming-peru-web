@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {extractPrices,evaluatePackage} from './discount.mjs';
+test('precio normal y bono 10% no cuentan como descuento',()=>assert.equal(evaluatePackage({current:57,text:'DOP 57 100 + 10 PROMO'},{current:57}).status,'normal'));
+test('precio mitad exacta con comparación pública',()=>assert.equal(evaluatePackage({current:50,text:'DOP 50'},{current:100}).status,'discount'));
+test('mitad redondeada al peso dominicano',()=>assert.equal(evaluatePackage({current:29,text:'DOP 29'},{current:57}).status,'discount'));
+test('descuento 10% no cuenta',()=>assert.equal(evaluatePackage({current:90,text:'DOP 90 10% descuento'},{current:100}).status,'normal'));
+test('bono 50% no es descuento',()=>assert.equal(evaluatePackage({current:100,text:'DOP 100 + 50% de diamantes'},{current:100}).status,'normal'));
+test('sin comparación fiable no afirma ausencia',()=>assert.equal(evaluatePackage({current:100,text:'PROMO'},null).status,'unknown'));
+test('descuento con precio tachado',()=>assert.equal(evaluatePackage({current:75,original:150,text:'DOP 150 DOP 75'},null).status,'discount'));
+test('texto 50% contradictorio no es un positivo',()=>assert.equal(evaluatePackage({current:95,text:'50% descuento'},{current:100}).status,'unknown'));
+test('precio DOP con separadores',()=>assert.deepEqual(extractPrices('DOP 1,055.50 DOP 527.75'),[1055.5,527.75]));
+test('una lectura fallida no equivale a no tener descuento',()=>assert.equal(evaluatePackage(null,{current:57}).status,'unknown'));
+test('no se considera exacto un descuento de hasta el 50%',()=>assert.equal(evaluatePackage({current:57,text:'DOP 57 hasta 50% descuento'},null).status,'unknown'));
+test('una denominación no disponible se reporta sin confirmar',()=>assert.equal(evaluatePackage({available:false},{current:57}).status,'unknown'));

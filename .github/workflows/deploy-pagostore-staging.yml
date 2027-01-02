@@ -1,0 +1,68 @@
+name: Deploy PagoStore isolated staging Worker
+on:
+  push:
+    branches:
+      - feature/pagostore-promos-rd
+    paths:
+      - '.github/workflows/deploy-pagostore-staging.yml'
+permissions:
+  contents: read
+concurrency:
+  group: vortex-pagostore-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Verify staging safeguards
+        run: |
+          node --input-type=module -e '
+          import fs from "node:fs";
+          const c = JSON.parse(fs.readFileSync("workers/pagostore-promos/wrangler.jsonc","utf8"));
+          if (c.name !== "vortex-pagostore-promos" || c.workers_dev !== false || c.preview_urls !== false || c.vars?.PAGOSTORE_AUTOMATION_ENABLED !== "0" || c.routes || c.route || c.env) throw new Error("Unsafe staging config");
+          '
+          node --test workers/pagostore-promos/*.test.mjs tests/paypal-promos-api.test.mjs
+      - name: Install Worker dependencies
+        working-directory: workers/pagostore-promos
+        run: npm install --no-audit --no-fund
+      - name: Build without publishing
+        working-directory: workers/pagostore-promos
+        run: npx --no-install wrangler deploy --dry-run
+      - name: Confirm account and check for name collision
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          import json, os, re, urllib.request, urllib.error
+          account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
+          token = os.environ.get("CLOUDFLARE_API_TOKEN", "")
+          if not token or not re.fullmatch(r"[0-9a-fA-F]{32}", account):
+              raise SystemExit("Missing or invalid Cloudflare deployment secrets")
+          req = urllib.request.Request(f"https://api.cloudflare.com/client/v4/accounts/{account}/workers/scripts", headers={"Authorization":"Bearer "+token})
+          try:
+              with urllib.request.urlopen(req,timeout=20) as response:
+                  payload = json.load(response)
+          except urllib.error.HTTPError as exc:
+              raise SystemExit(f"Cloudflare connection check returned HTTP {exc.code}")
+          if not payload.get("success") or not isinstance(payload.get("result"),list):
+              raise SystemExit("Could not verify Worker list")
+          if any(w.get("id") == "vortex-pagostore-promos" for w in payload["result"]):
+              raise SystemExit("A Worker with this name already exists; no overwrite performed")
+          print("Cloudflare account verified. No existing Worker with the staging name.")
+          PY
+      - name: Deploy disabled isolated Worker
+        working-directory: workers/pagostore-promos
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: npx --no-install wrangler deploy
