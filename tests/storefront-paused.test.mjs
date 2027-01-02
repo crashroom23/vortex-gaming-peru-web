@@ -37,6 +37,6 @@ test('public settings hide six unlinked packages for older cached clients, witho
  assert.equal(defaults.products[220].visible,true);
  for(const name of ['index.html','recarga.html']){
   const html=readFileSync(new URL('../public/'+name,import.meta.url),'utf8');
-  assert.match(html,/src="\/recarga-six\.js"/);
+  assert.match(html,/src="\/recarga-pago\.js"/);
  }
 });

@@ -44,3 +44,10 @@
 /recarga-model-six.mjs
   Cache-Control: no-store
   X-Content-Type-Options: nosniff
+
+/recarga-pago.js
+  Cache-Control: no-store
+  X-Content-Type-Options: nosniff
+/payment-demo.mjs
+  Cache-Control: no-store
+  X-Content-Type-Options: nosniff

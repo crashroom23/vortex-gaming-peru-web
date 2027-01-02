@@ -17,8 +17,12 @@ label{display:block;font-size:13px;font-weight:700;margin-bottom:7px}input{backg
 @media(max-width:760px){.shell{width:min(100% - 26px,540px)}.layout{grid-template-columns:minmax(0,1fr)}.summary{position:static}.intro{padding-top:24px}.intro img{width:85px;height:80px}.panel{padding:16px}.header-inner{height:60px}.brand{font-size:20px}.home-link{font-size:12px}.package-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.uid-help{flex-wrap:wrap}.notice{margin-top:15px}.intro p{font-size:13px}.primary{padding-inline:12px}.input-row input{flex:1}.summary{grid-row:1}.layout{display:flex;flex-direction:column}.steps,.summary{width:100%}.summary{order:2}.step-heading h2{font-size:17px}}
 .mobile-continue{display:none;margin-top:15px}@media(max-width:760px){.mobile-continue{display:block}.summary #continue{display:none}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 
+
+.payment-progress{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}.payment-progress div{display:flex;align-items:center;gap:8px;background:#15111f;border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--muted);font-weight:700}.payment-progress .phase-dot{width:23px;height:23px;border:1px solid var(--border);border-radius:50%;display:grid;place-items:center;font-size:12px}.payment-progress .active{background:#302546;border-color:#8b6ec6;color:#eee3ff}.payment-progress .active .phase-dot,.payment-progress .done .phase-dot{background:var(--primary);color:var(--ink);border-color:transparent}.payment-progress .done{color:var(--success)}.payment-amount{display:flex;align-items:center;justify-content:space-between;gap:12px}.payment-amount strong{font-size:clamp(28px,4vw,38px);font-weight:850;line-height:1.1;margin:6px 0;display:block}.payment-amount .mini{background:#332944;color:var(--text);border:1px solid #55456f;padding:8px 11px;border-radius:8px;white-space:nowrap;font-size:12px}.payment-meta{font-size:12px;color:var(--muted);margin-top:4px}.yape-instructions{border:1px solid var(--border);border-radius:14px;background:#171422;padding:17px;margin:4px 0 15px}.yape-instructions h3,.verify-instructions h3{font-size:16px;margin:0 0 5px}.yape-instructions p,.verify-instructions p{margin:0 0 13px;color:var(--muted);font-size:13px}.demo-yape-card{border:1px dashed #8064aa;border-radius:13px;background:#20172e;display:grid;justify-items:center;text-align:center;gap:7px;padding:23px 15px;margin:12px 0;color:#dfcfff}.yape-mark{background:#702c91;border-radius:18px;display:grid;place-items:center;width:66px;height:66px;font-size:20px;font-weight:900;color:white;box-shadow:0 0 22px #913aa145}.demo-yape-card small{color:var(--muted);font-size:12px}.receipt-warning{padding:12px 13px;background:#20342d;border:1px solid #3f6c53;border-radius:10px;color:#c8f1d7;font-size:13px;line-height:1.45;margin:0 0 17px}.verify-instructions label{margin-top:18px}.verify-instructions input#receipt{font:700 24px/1.5 ui-monospace,monospace;letter-spacing:.55em;text-align:center;max-width:220px;display:block;padding-left:20px}.verify-instructions input#receipt::placeholder{letter-spacing:.55em;color:#81778e}.verify-instructions .field-note{margin:7px 0 15px;font-size:12px;color:var(--muted)}.payment-back{display:inline-flex;align-items:center;gap:5px;margin-bottom:13px;background:none;border:0;color:var(--accent);font-size:13px;padding:3px 0;font-weight:700}.demo-payment-result{padding:18px;background:#18352c;border:1px solid #3d6958;border-radius:12px;color:#ccf5df;margin-top:12px}.demo-payment-result h3{font-size:19px;margin:0 0 5px;color:var(--success)}.demo-payment-result p{margin:6px 0;font-size:13px}.payment-demo-label{font-size:11px;font-weight:800;color:#fae2a1;letter-spacing:.6px}.checkout-metadata{margin:11px 0 16px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:12px;color:var(--muted)}.copy-feedback{font-size:12px;color:var(--success);margin-top:8px}
+@media(max-width:420px){.payment-progress div{padding:10px 8px;font-size:12px}.payment-amount{gap:6px}.payment-amount .mini{padding:8px}.checkout-metadata{flex-direction:column}.yape-instructions{padding:13px}}
+
 </style>
-<script type="module" src="/recarga-six.js"></script>
+<script type="module" src="/recarga-pago.js"></script>
 </head>
 <body>
 <header class="header"><div class="shell header-inner"><a class="brand" href="/"><img src="/images/vortex-mascot.webp" alt="" width="44" height="40"><span>vortex<span class="accent">.store</span></span></a><span class="home-link">Pagos reales temporalmente cerrados</span></div></header>
@@ -38,10 +42,30 @@ label{display:block;font-size:13px;font-weight:700;margin-bottom:7px}input{backg
 <section class="panel" id="payment"><div class="step-heading"><span class="step-number" id="step-three">3</span><div><h2>Pago con Yape</h2><p>Demostración sin cobro</p></div><span class="yape">yape</span></div>
 <p class="muted" id="payment-lock">Selecciona un paquete para continuar.</p>
 <div id="payment-content" hidden>
-<div class="amount-box"><span>Importe exacto de prueba</span><strong id="pay-total">—</strong><div><span id="pay-base"></span> <span id="pay-extra"></span></div></div>
-<div class="test-qr"><div class="demo-ticket" aria-hidden="true">✦</div><div><strong>Yape de demostración</strong><p>No hay destinatario ni QR de pago real. No envíes fondos.</p></div></div>
-<form id="receipt-form"><label for="payer">Primer nombre de prueba</label><input id="payer" autocomplete="off" maxlength="40" required placeholder="Ej. Carlos"><label for="receipt">Código del comprobante de prueba (3 dígitos)</label><input id="receipt" inputmode="numeric" autocomplete="off" maxlength="3" pattern="[0-9]{3}" required placeholder="123"><p class="muted">Para simular, usa el nombre Carlos y el código 123. Nunca una contraseña, PIN ni código de acceso.</p><button class="primary full" id="confirm-demo" type="submit">Simular validación</button></form>
+<div class="amount-box"><span class="payment-demo-label">IMPORTE EXACTO · PRUEBA</span><div class="payment-amount"><strong id="pay-total">—</strong><button id="copy-payment" class="mini" type="button">Copiar monto</button></div><div class="payment-meta"><span id="pay-base"></span> <span id="pay-extra"></span></div><div id="copy-payment-result" class="copy-feedback" role="status" hidden></div></div>
+<div class="checkout-metadata"><span id="payment-player"></span><span id="payment-package"></span></div>
+<div class="payment-progress" aria-label="Proceso de pago"><div id="phase-pay"><span class="phase-dot">1</span> Instrucciones</div><div id="phase-verify"><span class="phase-dot">2</span> Verificar pago</div></div>
+<div id="pay-instructions">
+  <div class="yape-instructions"><h3>Revisa el importe exacto</h3><p>En la versión real podrás usar el número de Yape o escanear el QR y pagar el monto indicado.</p>
+    <div class="demo-yape-card"><div class="yape-mark" aria-hidden="true">yape</div><strong>Pago de demostración</strong><small>QR y número de destino desactivados.<br>No envíes dinero.</small></div>
+    <p>Al pagar con Yape, utiliza los datos de la constancia del pago para el siguiente paso.</p>
+  </div>
+  <button class="primary full" id="advance-payment" type="button">Ya pagué · verificar (prueba)</button>
+</div>
+<div id="payment-verification" hidden>
+  <button class="payment-back" id="back-payment" type="button">← Volver a las instrucciones</button>
+  <div class="receipt-warning"><strong>Si ya pagaste, no pagues otra vez.</strong> Verifica el mismo comprobante y espera la confirmación.</div>
+  <form id="receipt-form" class="verify-instructions">
+    <h3>Datos de tu comprobante</h3><p>Usa los datos ficticios de esta prueba. No se realiza ninguna transferencia.</p>
+    <label for="payer">Primer nombre de quien yapeó</label><input id="payer" autocomplete="off" maxlength="40" required placeholder="Ej. Carlos">
+    <p class="field-note">El primer nombre del titular que realizó el pago, no el nombre del jugador.</p>
+    <label for="receipt">Código de 3 dígitos del comprobante</label><input id="receipt" inputmode="numeric" autocomplete="off" maxlength="3" pattern="[0-9]{3}" required placeholder="123" aria-describedby="code-note">
+    <p id="code-note" class="field-note">Solo el código visible en la constancia del pago. Nunca la clave, PIN de acceso ni un código SMS. Para la prueba utiliza Carlos y 123.</p>
+    <button class="primary full" id="confirm-demo" type="submit">Verificar mi pago (prueba)</button>
+  </form>
+</div>
 <p id="receipt-result" class="feedback" role="status" aria-live="polite" hidden></p>
+<div id="payment-complete" class="demo-payment-result" role="status" hidden><h3>✓ Pago simulado confirmado</h3><p>En producción el servidor comprobará el depósito y solicitará la recarga al proveedor. La entrega solo se confirmará cuando Hexz la confirme.</p><p><strong>No se ha realizado ningún pago ni recarga real.</strong></p></div>
 </div></section>
 </div>
 <aside class="summary panel" aria-labelledby="summary-heading"><h2 id="summary-heading">Resumen del pedido</h2>
