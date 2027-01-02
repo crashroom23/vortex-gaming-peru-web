@@ -124,7 +124,10 @@ async function administer(request,env,db,body,now) {
 }
 export async function onRequest({request,env}) {
   const url=new URL(request.url);
-  if(url.hostname!==LIVE_HOST || !configured(env)) return bad('Recarga Yape no habilitada.',503);
+  const setup=env.YAPE_LIVE_MODE==='setup' && env.ORDERS_DB && typeof env.YAPE_LIVE_DEVICE_TOKEN==='string' && env.YAPE_LIVE_DEVICE_TOKEN.length>=48 && env.YAPE_LIVE_DEVICE_TOKEN.length<=256;
+  if(url.hostname!==LIVE_HOST || (!setup && !configured(env))) return bad('Recarga Yape no habilitada.',503);
+  // Enrollment checks the merchant receiver without enabling deposits or exposing payment details.
+  if(setup && request.method!=='POST') return bad('Recarga Yape no habilitada.',503);
   const db=env.ORDERS_DB, now=nowSeconds();
   if(!['GET','POST'].includes(request.method)) return bad('Método no permitido.',405);
   try {
@@ -136,6 +139,7 @@ export async function onRequest({request,env}) {
       if(raw.length>2048) return bad('Solicitud extensa.',413);
       try{body=JSON.parse(raw);}catch{return bad('Solicitud inválida.');}
       if(!body||typeof body!=='object'||Array.isArray(body)) return bad('Solicitud inválida.');
+      if(setup && body.action!=='ping') return bad('Recarga Yape no habilitada.',503);
       if(body.action==='receive'||body.action==='ping') return await receive(request,env,db,body,now);
       if(request.headers.get('Origin')!==url.origin) return bad('Origen no permitido.',403);
       if(body.action==='queue'||body.action==='approve') return await administer(request,env,db,body,now);

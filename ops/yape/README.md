@@ -28,3 +28,9 @@ Solo hostname exacto vortexperu.store, en configuración de **Producción**. No 
 5. Para detener el flujo fijar modo off y atender las solicitudes existentes manualmente; nunca eliminar historial o saldos para recuperar servicio.
 
 En este candidato las pruebas simulan D1 con SQLite en memoria. No añaden dinero real. La rama no modifica el piloto ni la billetera de producción.
+
+## Firma y conexión sin abrir cobros
+- Se habilitó el workflow de compilación firmada únicamente en el push de esta rama, cuando el propietario configura `YAPE_RELEASE_SIGNING_ENABLED=yes` en Variables de Actions y los secretos cifrados `YAPE_RELEASE_KEYSTORE_BASE64` y `YAPE_RELEASE_KEYSTORE_PASSWORD`. El alias PKCS12 debe ser `vortex-yape`. El workflow no publica el keystore, contraseña ni tokens: solo APK verificado y SHA-256. No subir la clave al repositorio público.
+- El propietario puede generar su clave local con `ops/yape/crear-clave-firma.ps1` y conservar una copia privada. Mantener la misma clave para actualizaciones posteriores; no usar una clave de debug ni desactivar Play Protect.
+- `YAPE_LIVE_MODE=setup` permite exclusivamente ping autenticado del receptor y actualizar su heartbeat, sin crear ni verificar depósitos, sin registrar recibos ni exponer el destinatario. Permite comprobar la aplicación firmada antes de habilitar review.
+- Base D1 aislada de validación `vortex-yape-readiness`: esquema ensayado en Cloudflare; operación QA sintética S/10.55 pasó de verified/saldo 0 a credited/saldo 1055/1 abono, incluso al repetir la transición. No usar esta base de QA como billetera de clientes.

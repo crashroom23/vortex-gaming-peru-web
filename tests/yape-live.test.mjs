@@ -158,3 +158,14 @@ test('manual approval cannot credit two different receipts using same bank refer
  }
  assert.equal(sql.prepare('SELECT COUNT(*) n FROM preview_wallet_movements').get().n,1);
 });
+
+test('setup mode allows only authenticated receiver ping; real deposits remain disabled',async()=>{
+ const {request,sql,env}=await setup(),enroll={YAPE_LIVE_MODE:'setup',ORDERS_DB:env.ORDERS_DB,YAPE_LIVE_DEVICE_TOKEN:device};
+ assert.equal((await request(null,{env:enroll})).status,503);
+ assert.equal((await request({action:'ping'},{env:enroll,bearer:'wrong'})).status,401);
+ assert.equal((await request({action:'ping',listenerActive:true},{env:enroll,bearer:device})).status,200);
+ assert.equal((await request({action:'start',cents:1000,firstName:'Carlos'},{env:enroll})).status,503);
+ assert.equal((await request({action:'receive',id:'1'.repeat(64),firstName:'Carlos',cents:1055,code:'042',observedAt:epoch()},{env:enroll,bearer:device})).status,503);
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM preview_wallet_movements').get().n,0);
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM yape_live_receipts').get().n,0);
+});

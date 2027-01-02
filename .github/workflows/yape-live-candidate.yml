@@ -30,3 +30,30 @@ jobs:
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
           gradle -p android-receiver-live :app:assembleRelease --no-daemon
+      - name: Sign owner-authorized release
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/yape-production-readiness' && vars.YAPE_RELEASE_SIGNING_ENABLED == 'yes' }}
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.YAPE_RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.YAPE_RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$KEYSTORE_B64" && test -n "$KEYSTORE_PASSWORD" || { echo 'Owner signing secrets required'; exit 1; }
+          keydir=$(mktemp -d)
+          trap 'rm -rf "$keydir"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$keydir/vortex-signing.p12"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/zipalign" -P 16 -f 4 android-receiver-live/app/build/outputs/apk/release/app-release-unsigned.apk "$keydir/aligned.apk"
+          mkdir -p "$RUNNER_TEMP/vortex-release"
+          "$tools/apksigner" sign --ks "$keydir/vortex-signing.p12" --ks-type PKCS12 --ks-key-alias vortex-yape --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out "$RUNNER_TEMP/vortex-release/vortex-yape-receptor.apk" "$keydir/aligned.apk"
+          "$tools/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/vortex-release/vortex-yape-receptor.apk"
+          (cd "$RUNNER_TEMP/vortex-release" && sha256sum vortex-yape-receptor.apk > SHA256SUMS.txt)
+      - name: Store signed APK only
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/yape-production-readiness' && vars.YAPE_RELEASE_SIGNING_ENABLED == 'yes' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: vortex-yape-receptor-firmado
+          path: ${{ runner.temp }}/vortex-release/
+          if-no-files-found: error
+          retention-days: 7
