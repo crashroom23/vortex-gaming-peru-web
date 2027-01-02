@@ -66,8 +66,9 @@ export async function onRequest({request, env}) {
     return reply({message: 'Origen no permitido.'}, 403);
   }
 
-  const db = env.ORDERS_DB;
-  const pepper = env.PREVIEW_ACCOUNT_PEPPER;
+  const pilot = url.hostname === 'preview-yape-auto.vortex-gaming-peru-web.pages.dev';
+  const db = pilot ? env.YAPE_PILOT_DB : env.ORDERS_DB;
+  const pepper = pilot ? env.YAPE_PILOT_ACCOUNT_PEPPER : env.PREVIEW_ACCOUNT_PEPPER;
   if (!db || typeof pepper !== 'string' || pepper.length < 32) {
     return reply({message: 'El acceso a cuentas aún no está habilitado en esta vista previa.'}, 503);
   }

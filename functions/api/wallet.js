@@ -163,8 +163,13 @@ async function customer(request, db, url, body) {
 export async function onRequest({request, env}) {
   const url = new URL(request.url);
   if (!storefrontHosts.has(url.hostname)) return reply({message:'Ruta no disponible.'}, 404);
-  const db = env.ORDERS_DB;
-  if (!db || (env.PREVIEW_ACCOUNT_PEPPER?.length ?? 0) < 32) {
+  const pilot = url.hostname === 'preview-yape-auto.vortex-gaming-peru-web.pages.dev';
+  if (pilot && (request.method !== 'GET' || url.searchParams.has('admin') || url.searchParams.has('product'))) {
+    return reply({message:'Solo consulta de saldo ficticio en el piloto.'}, 403);
+  }
+  const db = pilot ? env.YAPE_PILOT_DB : env.ORDERS_DB;
+  const pepper = pilot ? env.YAPE_PILOT_ACCOUNT_PEPPER : env.PREVIEW_ACCOUNT_PEPPER;
+  if (!db || (pepper?.length ?? 0) < 32) {
     return reply({message:'La billetera aún no está habilitada en esta vista previa.'}, 503);
   }
   if (!['GET','POST'].includes(request.method)) return reply({message:'Método no permitido.'}, 405);
