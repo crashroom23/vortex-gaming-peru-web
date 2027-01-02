@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es-PE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#171322">
+  <title>Recargas Free Fire · Vortex Perú</title>
+  <link rel="icon" href="/images/app-icon-192.png">
+  <link rel="stylesheet" href="/checkout-preview.css">
+  <script src="/checkout-preview.js" defer></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="/checkout-preview" aria-label="Vortex Perú, inicio">
+      <img src="/images/vortex-mascot.webp" alt="" width="45" height="45">
+      <span>vortex<b>.store</b><small>PERÚ</small></span>
+    </a>
+    <nav aria-label="Principal">
+      <a href="#catalogo" class="nav-active">Recargas</a>
+      <button type="button" id="track-open">Mis pedidos</button>
+    </nav>
+    <div class="header-right"><span class="currency"><span>🇵🇪</span> PEN</span><a class="support" href="/#ayuda">Ayuda ↗</a></div>
+  </div>
+</header>
+<main class="page">
+  <div class="preview-info" role="status"><span class="info-dot"></span> Vista previa · No envíes dinero. Los pedidos de esta página son simulados.</div>
+  <section class="hero">
+    <div class="hero-copy">
+      <div class="game-name"><span class="game-mark">FF</span> FREE FIRE</div>
+      <h1>Recarga tus<br><span>diamantes.</span></h1>
+      <p>Directo a tu ID. Sin crear una cuenta.</p>
+      <div class="hero-features"><span>✓ Sin contraseña del juego</span><span>✓ Pago en soles</span></div>
+    </div>
+    <div class="hero-art"><img src="/images/pack-6.png" alt="Paquete de diamantes" width="240" height="240"></div>
+  </section>
+  <div class="checkout-progress" aria-label="Progreso de compra">
+    <div class="progress-item active" id="progress-id"><span>1</span><b>Tu ID</b></div><div class="progress-line"></div>
+    <div class="progress-item" id="progress-pack"><span>2</span><b>Paquetes</b></div><div class="progress-line"></div>
+    <div class="progress-item" id="progress-pay"><span>3</span><b>Pago</b></div>
+  </div>
+  <div class="layout">
+    <div class="shop-content">
+      <section class="panel uid-panel" id="identidad">
+        <div class="section-heading"><div><h2>Tu cuenta de Free Fire</h2><p>Escribe el ID que aparece en tu perfil del juego.</p></div><span class="section-symbol">ID</span></div>
+        <form id="uid-form" class="uid-form">
+          <label for="uid">ID del jugador</label>
+          <div class="input-row"><input id="uid" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Ej. 1234567890" pattern="[0-9]{8,12}" required><button class="btn primary" id="uid-check" type="submit">Verificar ID</button></div>
+          <p id="uid-status" class="input-help" role="status">Ingresa de 8 a 12 dígitos.</p>
+        </form>
+      </section>
+      <section class="catalog" id="catalogo" aria-labelledby="catalog-title">
+        <div class="section-heading catalog-heading"><div><h2 id="catalog-title">Elige tu recarga</h2><p>Agrega uno o varios paquetes a tu pedido.</p></div><span class="catalog-count" id="catalog-count"></span></div>
+        <div class="category-tabs" role="group" aria-label="Categorías">
+          <button data-category="diamantes" aria-pressed="true">💎 Diamantes</button>
+          <button data-category="tarjetas" aria-pressed="false">▣ Tarjetas</button>
+          <button data-category="pase" aria-pressed="false">Pase Booyah</button>
+          <button data-category="nivel" aria-pressed="false">Nivel</button>
+          <button data-category="fragmentos" aria-pressed="false">Evolutivas</button>
+        </div>
+        <div class="catalog-msg" id="catalog-msg" aria-live="polite">Cargando el catálogo…</div>
+        <div id="products" class="products" aria-live="polite"></div>
+      </section>
+      <section class="how-panel"><div class="how-icon">?</div><div><h3>¿Dónde encuentro mi ID?</h3><p>En Free Fire, abre tu perfil y copia el número que aparece debajo de tu nombre de jugador.</p></div></section>
+    </div>
+    <aside class="summary panel" id="summary" aria-labelledby="summary-title">
+      <div class="summary-head"><h2 id="summary-title">Tu pedido</h2><span id="cart-count">0 productos</span></div>
+      <div class="destination" id="destination"><span class="dot"></span><span>Falta verificar tu ID</span></div>
+      <div class="cart" id="cart" aria-live="polite"><div class="empty-cart"><span class="empty-icon">◇</span><strong>Tu pedido está vacío</strong><small>Selecciona tus paquetes para continuar.</small></div></div>
+      <div class="summary-bottom">
+        <div class="total-row"><div><small>Subtotal</small><strong id="total">S/ 0.00</strong></div><span class="currency-small">PEN</span></div>
+        <button type="button" class="btn primary pay-btn" id="continue" disabled>Continuar al pago <span>→</span></button>
+        <p class="summary-note">No necesitas registrarte para comprar.</p>
+      </div>
+    </aside>
+  </div>
+  <footer><span>Vortex Perú · Tienda de recargas</span><a href="/#ayuda">Centro de ayuda</a></footer>
+</main>
+<div class="mobile-bar" id="mobile-bar"><div><small>Tu pedido · <span id="mobile-count">0</span></small><strong id="mobile-total">S/ 0.00</strong></div><button type="button" class="btn primary" id="mobile-continue" disabled>Continuar →</button></div>
+<dialog id="payment-dialog" class="dialog">
+  <button type="button" class="close-btn" data-close="payment-dialog" aria-label="Cerrar">×</button>
+  <section id="payment-step">
+    <div class="modal-label">PAGO DE DEMOSTRACIÓN</div><h2>Completa tu pedido</h2><p class="modal-sub">Pagarías el importe exacto asignado por el sistema.</p>
+    <div class="payment-total"><span>Importe total</span><strong id="pay-total">S/ 0.00</strong><small id="payment-difference"></small></div>
+    <div class="payment-data"><div class="yape-mark">Y</div><div><b>Yape</b><p>Destinatario oculto en esta prueba</p></div></div>
+    <div class="demo-warning">Este es un ejemplo. No hagas un Yape real ni introduzcas códigos reales.</div>
+    <form id="payment-form">
+      <label for="payer">Primer nombre de quien paga</label><input id="payer" autocomplete="off" maxlength="40" placeholder="Ej. Joel" required>
+      <label for="receipt">Código de prueba del comprobante</label><input id="receipt" inputmode="numeric" maxlength="3" pattern="[0-9]{3}" autocomplete="off" placeholder="123" required>
+      <p class="input-help" id="payment-status" role="status">Usa el código ficticio 123.</p>
+      <button class="btn primary" type="submit">Simular verificación del pago</button>
+    </form>
+  </section>
+  <section id="done-step" hidden>
+    <div class="done-icon">✓</div><h2>Pedido simulado</h2><p class="modal-sub">El flujo de compra terminó correctamente. No se recibió dinero ni se enviaron diamantes.</p>
+    <div class="receipt-box"><div><small>Código de pedido</small><strong id="order-code"></strong></div><div><small>UID</small><strong id="order-uid"></strong></div><div><small>Total simulado</small><strong id="order-total"></strong></div></div>
+    <button type="button" class="btn primary" id="new-order">Crear otro pedido</button>
+  </section>
+</dialog>
+<dialog id="track-dialog" class="dialog">
+  <button type="button" class="close-btn" data-close="track-dialog" aria-label="Cerrar">×</button>
+  <h2>Consultar pedido</h2><p class="modal-sub">Busca un pedido simulado realizado en esta sesión.</p>
+  <form id="track-form"><label for="track-code">Código de pedido</label><input id="track-code" autocomplete="off" placeholder="VX-XXXXXXXX" required><button type="submit" class="btn primary">Consultar</button></form>
+  <div id="track-result" class="track-result" role="status"></div>
+</dialog>
+</body>
+</html>
