@@ -6,8 +6,9 @@ export const catalog = Object.freeze([
 ].map(([id,diamonds,cents,image])=>Object.freeze({id,diamonds,cents,image:'/images/pack-'+image+'.png'})));
 export const validUid = uid => typeof uid === 'string' && /^\d{8,12}$/.test(uid);
 export const money = cents => 'S/ '+(cents/100).toFixed(2);
-export function availableCatalog(settings) {
+export function availableCatalog(settings,linkedIds=null) {
   return catalog.flatMap(p=>{
+    if(Array.isArray(linkedIds)&&!linkedIds.includes(p.id))return [];
     const saved=settings?.products?.[p.id];
     if(saved?.visible===false)return [];
     const cents=Number.isSafeInteger(saved?.cents)&&saved.cents>0&&saved.cents<=9999999?saved.cents:p.cents;

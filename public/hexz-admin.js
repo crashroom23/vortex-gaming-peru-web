@@ -49,10 +49,11 @@ async function query(action){
       }
     }else if(action==='catalog'){
       $('catalog-result').hidden=false;$('products').replaceChildren();
-      $('verify-product').textContent=data.verificationProductId?'Producto de verificación: '+data.verificationProductId:'Selecciona un ID de esta lista y configúralo en Cloudflare como HEXZ_VERIFY_PRODUCT_ID.';
+      const linked=Array.isArray(data.mapping)?data.mapping.filter(p=>p.matched):[];
+      $('verify-product').textContent=(data.verificationProductId?'Producto de verificación: '+data.verificationProductId:'Producto de verificación no encontrado. Configura HEXZ_VERIFY_PRODUCT_ID con un ID válido.')+' · '+linked.length+' de '+(data.mapping?.length||0)+' paquetes vinculados.';
       for(const item of data.items){
         const tr=document.createElement('tr');
-        for(const [value,cls] of [[item.name+' · '+item.sku,''],[item.product_id,'id'],[(item.price||'—')+' '+(item.currency||''),''],[item.in_stock?'Disponible':'Agotado','']]){
+        for(const [value,cls] of [[item.name+' · '+item.sku+(linked.some(p=>p.product_id===item.product_id)?' · Vinculado a '+linked.find(p=>p.product_id===item.product_id).diamonds+' diamantes':' · Sin vincular'),''],[item.product_id,'id'],[(item.price||'—')+' '+(item.currency||''),''],[item.in_stock?'Disponible':'Agotado','']]){
           const td=document.createElement('td');td.textContent=value;td.className=cls;tr.append(td);
         }$('products').append(tr);
       }

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac,createHash} from 'node:crypto';
 import {parseLiveKey,hexzSelected,hexzReady,pingHexz,balanceHexz,catalogHexz,validateHexzPlayer,orderStatusHexz,verificationProduct} from '../functions/lib/hexz.js';
+import {hexzPackages,hexzStoreIds,matchHexzPackage,mappingStatus} from '../functions/lib/hexz-products.js';
 import {onRequest as admin} from '../functions/api/hexz/admin.js';
 import {onRequestGet as health} from '../functions/api/recargas/health.js';
 import {onRequestPost as validate} from '../functions/api/recargas/validate.js';
@@ -11,7 +12,7 @@ const keyId='hxd_live_demo_id';
 const key=keyId+'_'+secret;
 const adminKey='test-only-administrator-credential-123456';
 const env={HEXZ_API_KEY:key,VORTEX_ADMIN_KEY:adminKey};
-const product={product_id:'test-ff-product',sku:'FF-LATAM-110',name:'110 diamantes',family_id:'free-fire',region:'LATAM',type:'recharge',section:'recharge',requires_target:true,target_fields:['player_id'],min_quantity:1,max_quantity:1,price:'0.9500',currency:'USD',in_stock:true,status:'active'};
+const product={product_id:hexzPackages[0].productId,sku:hexzPackages[0].sku,name:'110 diamantes',family_id:'free-fire',region:'LATAM',type:'recharge',section:'recharge',requires_target:true,target_fields:['player_id'],min_quantity:1,max_quantity:1,price:'0.9500',currency:'USD',in_stock:true,status:'active'};
 const json=(body,status=200)=>Response.json(body,{status});
 const request=(action,auth=adminKey,origin='https://vortexperu.store',method='POST')=>new Request('https://vortexperu.store/api/hexz/admin',{method,headers:{Origin:origin,'Content-Type':'application/json','Authorization':'Bearer '+auth},body:method==='POST'?JSON.stringify({action}):undefined});
 async function withFetch(fn,run){const previous=globalThis.fetch;globalThis.fetch=fn;try{await run()}finally{globalThis.fetch=previous}}
@@ -59,7 +60,7 @@ test('catalog selects only direct LATAM top-ups, supports pagination, refuses am
     return json({items:[{...product,product_id:'second'}],pagination:{next_cursor:null}});
   },async()=>{
     const items=await catalogHexz({HEXZ_API_KEY:key2});
-    assert.equal(items.length,2);assert.equal(verificationProduct({},items),null);
+    assert.equal(items.length,2);assert.equal(verificationProduct({},items).product_id,product.product_id);
     assert.equal(verificationProduct({HEXZ_VERIFY_PRODUCT_ID:'second'},items).product_id,'second');
   });
 });
@@ -133,4 +134,19 @@ test('private diagnostic distinguishes JSON auth error, challenge, non-JSON, and
       assert.ok(!JSON.stringify(data).includes('<html>'));
     });
   }
+});
+
+test('owner-verified mapping is exact, no wholesale prices or provider identifiers in public health',async()=>{
+  const items=hexzPackages.map(p=>({...product,product_id:p.productId,sku:p.sku}));
+  assert.deepEqual(hexzStoreIds,[100,310,520,1060,2180,5600]);
+  assert.equal(mappingStatus(items).filter(x=>x.matched).length,6);
+  assert.equal(matchHexzPackage(220,items),null);
+  assert.equal(matchHexzPackage(100,[{...items[0],sku:'wrong-sku'}]),null);
+  assert.equal(matchHexzPackage(100,[items[0],items[0]]),null);
+  assert.equal(verificationProduct({},[items[1]]),null);
+  const data=await health({env}).json();
+  assert.deepEqual(data.linkedPackageIds,hexzStoreIds);
+  assert.equal(data.purchasesEnabled,false);
+  assert.ok(!JSON.stringify(data).includes(hexzPackages[0].productId));
+  assert.ok(!JSON.stringify(data).includes(product.price));
 });

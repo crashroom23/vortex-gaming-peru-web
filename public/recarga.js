@@ -1,6 +1,6 @@
 import {availableCatalog,validUid,money,previewQuote,demoReceipt} from './recarga-model.mjs';
 const $=id=>document.getElementById(id);
-let products=availableCatalog(),player=null,selected=null,quote=null,checking=false,checks=0,widget=null,token='',config=null,generation=0,finished=false;
+let settings=null,products=availableCatalog(),player=null,selected=null,quote=null,checking=false,checks=0,widget=null,token='',config=null,generation=0,finished=false;
 const formatNumber=n=>new Intl.NumberFormat('en-US').format(n);
 function say(id,message,kind=''){const el=$(id);el.hidden=false;el.className='feedback '+kind;el.textContent=message;}
 function clearPayment(){quote=null;finished=false;checks=0;$('payment-content').hidden=true;$('payment-lock').hidden=false;$('receipt-result').hidden=true;$('receipt-form').reset();$('confirm-demo').disabled=false;}
@@ -16,7 +16,7 @@ function render(){
     const price=document.createElement('span');price.className='package-price';price.textContent=money(p.cents);
     b.append(img,amount,label,price);b.addEventListener('click',()=>{if(!player||checking)return;selected=p;clearPayment();render();});$('package-grid').append(b);
   }
-  $('catalog-status').textContent=player?'Paquetes disponibles en la vista previa.':'Verifica tu ID para seleccionar un paquete.';
+  $('catalog-status').textContent=player?(config?.provider==='hexz'?'Paquetes de recarga directa · simulación de compra.':'Paquetes disponibles en la vista previa.'):'Verifica tu ID para seleccionar un paquete.';
   $('summary-player').textContent=player?player.nickname+' · '+player.uid:'Por verificar';
   $('summary-package').textContent=selected?formatNumber(selected.diamonds)+' diamantes':'Sin selección';
   $('summary-base').textContent=money(selected?.cents||0);$('summary-extra').textContent=quote?'+ '+money(quote.extraCents):'—';
@@ -30,14 +30,23 @@ function setPlayer(value){player=value;clearSelection();say('player-result',(val
 $('uid').addEventListener('input',()=>{generation++;player=null;clearSelection();$('player-result').hidden=true;});
 $('demo-player').addEventListener('click',()=>{if(checking)return;generation++;$('uid').value='123456789';setPlayer({uid:'123456789',nickname:'Vortex Demo',demo:true});});
 async function json(url,options){const response=await fetch(url,{cache:'no-store',...options});const data=await response.json();return {response,data};}
+function applyCatalog(){
+  products=availableCatalog(settings,config?.provider==='hexz'?config.linkedPackageIds:null);
+  if(selected){
+    const next=products.find(p=>p.id===selected.id)||null;
+    if(!next||next.cents!==selected.cents){selected=next;clearPayment();}
+    else selected=next;
+  }
+  render();
+}
 async function setup(){
   try{
     const {response,data}=await json('/api/site-settings');
-    if(response.ok&&data.settings){products=availableCatalog(data.settings);if(selected&&!quote)selected=products.find(p=>p.id===selected.id)||null;render();}
+    if(response.ok&&data.settings){settings=data.settings;applyCatalog();}
   }catch{}
   try{
     const {response,data}=await json('/api/recargas/health');
-    if(!response.ok)return;config=data;
+    if(!response.ok)return;config=data;applyCatalog();
     if(!config.validationReady||!config.turnstileSiteKey)return;
     $('turnstile').hidden=false;
     await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.async=true;script.onload=resolve;script.onerror=reject;document.head.append(script);});

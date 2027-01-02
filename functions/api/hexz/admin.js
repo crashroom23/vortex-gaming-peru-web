@@ -1,3 +1,4 @@
+import {mappingStatus} from '../../lib/hexz-products.js';
 import {authorized} from '../site-settings.js';
 import {pingHexz,balanceHexz,catalogHexz,verificationProduct,orderStatusHexz,HexzError} from '../../lib/hexz.js';
 const reply=(data,status=200)=>Response.json(data,{status,headers:{
@@ -22,7 +23,7 @@ export async function onRequest({request,env}) {
       case 'balance':return reply({ok:true,balance:await balanceHexz(env)});
       case 'catalog':{
         const items=await catalogHexz(env);
-        return reply({ok:true,items,verificationProductId:verificationProduct(env,items)?.product_id||null});
+        return reply({ok:true,items,mapping:mappingStatus(items),verificationProductId:verificationProduct(env,items)?.product_id||null});
       }
       case 'order-status':return reply({ok:true,order:await orderStatusHexz(env,body.id)});
       default:return reply({ok:false,code:'ACTION_NOT_ALLOWED'},400);

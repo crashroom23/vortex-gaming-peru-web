@@ -1,3 +1,4 @@
+import {matchHexzPackage} from './hexz-products.js';
 // Hexz API v1, server-side only (Cloudflare Web Crypto). Never log keys or auth headers.
 const BASE = 'https://distribution.hexzrecargas.com';
 const encoder = new TextEncoder();
@@ -143,9 +144,10 @@ export async function catalogHexz(env,{fresh=false}={}) {
   throw new HexzError('HEXZ_CATALOG_LIMIT');
 }
 export function verificationProduct(env,items) {
-  // Prefer explicit product ID from the real catalog; otherwise match the documented SKU only if unambiguous.
+  // Owner-confirmed 100+10 package. An explicit administrator override may select another direct LATAM product.
   const configured=env.HEXZ_VERIFY_PRODUCT_ID;
-  const matches=configured?items.filter(p=>p.product_id===configured):items.filter(p=>p.sku==='FF-LATAM-110');
+  if (!configured) return matchHexzPackage(100,items);
+  const matches=items.filter(p=>p.product_id===configured);
   return matches.length===1?matches[0]:null;
 }
 export async function validateHexzPlayer(env,uid) {
